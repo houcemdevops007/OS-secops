@@ -71,11 +71,14 @@ lb config \
 echo "📦 Copie des listes de paquets, hooks et fichiers"
 # Listes de paquets
 cp "$ROOT_DIR"/common/package-lists/*.list.chroot  config/package-lists/
-cp "$ROOT_DIR"/profiles/"$PROFILE"/package-lists/*.list.chroot config/package-lists/
+compgen -G "$ROOT_DIR/profiles/$PROFILE/package-lists/*.list.chroot" >/dev/null \
+  && cp "$ROOT_DIR"/profiles/"$PROFILE"/package-lists/*.list.chroot config/package-lists/
 
 # Arborescences copiées telles quelles dans le système
-cp -a "$ROOT_DIR"/common/includes.chroot/. config/includes.chroot/
-cp -a "$ROOT_DIR"/profiles/"$PROFILE"/includes.chroot/. config/includes.chroot/
+# (un dossier vide n'est pas versionné par git : on ignore ceux qui manquent)
+for d in "$ROOT_DIR/common/includes.chroot" "$ROOT_DIR/profiles/$PROFILE/includes.chroot"; do
+  [[ -d "$d" ]] && cp -a "$d/." config/includes.chroot/
+done
 
 # Scripts DevSecOS installés dans l'image (réutilisables après install)
 install -d config/includes.chroot/usr/local/lib/devsecos
