@@ -1,0 +1,64 @@
+# --- DevSecOS : fond plein écran + barre de progression + saisie mot de passe (LUKS) ---
+sw = Window.GetWidth();
+sh = Window.GetHeight();
+
+bg = Image("background.png").Scale(sw, sh);
+bg_sprite = Sprite(bg);
+bg_sprite.SetZ(-100);
+
+bar_bg = Image("progress-bg.png");
+bar_bg_sprite = Sprite(bar_bg);
+bar_x = sw / 2 - bar_bg.GetWidth() / 2;
+bar_y = sh * 0.92;
+bar_bg_sprite.SetPosition(bar_x, bar_y, 1);
+
+bar_img = Image("progress.png");
+bar_sprite = Sprite();
+bar_sprite.SetPosition(bar_x, bar_y, 2);
+
+fun progress_callback(duration, progress) {
+  w = Math.Int(bar_img.GetWidth() * progress);
+  if (w < 1) w = 1;
+  bar_sprite.SetImage(bar_img.Scale(w, bar_img.GetHeight()));
+}
+Plymouth.SetBootProgressFunction(progress_callback);
+
+# Saisie de la phrase de passe (disque chiffré)
+entry = Image("entry.png");
+entry_sprite = Sprite();
+bullet = Image("bullet.png");
+bullets = [];
+prompt_sprite = Sprite();
+
+fun display_normal_callback() {
+  entry_sprite.SetOpacity(0);
+  prompt_sprite.SetOpacity(0);
+  for (i = 0; bullets[i]; i++) bullets[i].SetOpacity(0);
+}
+
+fun display_password_callback(prompt, n) {
+  ex = sw / 2 - entry.GetWidth() / 2;
+  ey = sh * 0.80;
+  entry_sprite.SetImage(entry);
+  entry_sprite.SetPosition(ex, ey, 10);
+  entry_sprite.SetOpacity(1);
+  prompt_sprite.SetImage(Image.Text(prompt, 1, 1, 1));
+  prompt_sprite.SetPosition(ex, ey - 28, 10);
+  prompt_sprite.SetOpacity(1);
+  for (i = 0; bullets[i]; i++) bullets[i].SetOpacity(0);
+  for (i = 0; i < n && i < 20; i++) {
+    bullets[i] = Sprite(bullet);
+    bullets[i].SetPosition(ex + 14 + i * 17, ey + 13, 11);
+  }
+}
+
+Plymouth.SetDisplayNormalFunction(display_normal_callback);
+Plymouth.SetDisplayPasswordFunction(display_password_callback);
+
+# Messages (ex. fsck)
+msg_sprite = Sprite();
+fun message_callback(text) {
+  msg_sprite.SetImage(Image.Text(text, 1, 1, 1));
+  msg_sprite.SetPosition(sw / 2 - msg_sprite.GetImage().GetWidth() / 2, sh * 0.95, 10);
+}
+Plymouth.SetMessageFunction(message_callback);

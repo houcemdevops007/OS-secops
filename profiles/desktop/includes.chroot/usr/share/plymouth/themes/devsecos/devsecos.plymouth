@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=DevSecOS
+Description=Écran de démarrage DevSecOS
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/devsecos
+ScriptFile=/usr/share/plymouth/themes/devsecos/devsecos.script

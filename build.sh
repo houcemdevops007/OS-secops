@@ -97,6 +97,22 @@ install -d config/includes.chroot/usr/local/lib/devsecos/packages
 install -m 0644 "$ROOT_DIR"/packages/*.optional config/includes.chroot/usr/local/lib/devsecos/packages/
 echo "$PROFILE" > config/includes.chroot/usr/local/lib/devsecos/PROFILE
 
+# Thème du menu de boot de l'ISO (desktop) : GRUB (UEFI) + isolinux (BIOS)
+if [[ "$PROFILE" == "desktop" && -f "$ROOT_DIR/artwork/generated/splash-640x480.png" ]]; then
+  echo "🎨 Thème de boot personnalisé"
+  rm -rf config/bootloaders && install -d config/bootloaders
+  cp -a /usr/share/live/build/bootloaders/. config/bootloaders/
+  find config/bootloaders -name 'splash.svg*' -delete
+  # isolinux/syslinux impose 640x480 ; GRUB reçoit une version 16:9 qu'il met à l'échelle
+  cp "$ROOT_DIR/artwork/generated/splash-640x480.png" config/bootloaders/splash.png
+  for d in config/bootloaders/*/; do
+    case "$(basename "$d")" in
+      grub*) cp "$ROOT_DIR/artwork/generated/splash-1920x1080.png" "$d/splash.png" ;;
+      *)     cp "$ROOT_DIR/artwork/generated/splash-640x480.png"   "$d/splash.png" ;;
+    esac
+  done
+fi
+
 # Hooks exécutés dans le chroot pendant le build
 install -d config/hooks/normal
 install -m 0755 "$ROOT_DIR"/common/hooks/*.hook.chroot config/hooks/normal/
@@ -129,6 +145,10 @@ FINAL="$OUT_DIR/${OS_SLUG}-${OS_VERSION}-${PROFILE}-${ARCH}.iso"
 mv "$ISO" "$FINAL"
 (cd "$OUT_DIR" && sha256sum "$(basename "$FINAL")" > "$(basename "$FINAL").sha256")
 echo "✅ ISO prête : $FINAL"
+if [[ "$PROFILE" == "desktop" ]]; then
+  echo "🎨 Images de boot embarquées dans l'ISO :"
+  find binary -name 'splash.png' -printf '   %p (%s octets)\n' 2>/dev/null || true
+fi
 
 # Libère l'espace (chroot, binary) en gardant le cache de paquets pour les prochains builds
 echo "🧹 Nettoyage du répertoire de build (cache conservé)"

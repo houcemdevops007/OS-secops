@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=DevSecOS wallpaper
+Comment=Applique le fond d'écran DevSecOS à la première connexion
+Exec=/usr/local/bin/devsecos-set-wallpaper
+OnlyShowIn=XFCE;
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

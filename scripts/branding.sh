@@ -65,11 +65,31 @@ exec sudo "$SCRIPT_DIR/install-devsecops-tools.sh" "\$@"
 EOF
 chmod 0755 /usr/local/bin/devsecos-update
 
-# 5. Fond d'écran (desktop)
-if [[ "$PROFILE" == "desktop" && -f /usr/share/backgrounds/devsecos/wallpaper.png ]]; then
-  update-alternatives --install /usr/share/images/desktop-base/desktop-background \
-    desktop-background /usr/share/backgrounds/devsecos/wallpaper.png 90
-  update-alternatives --set desktop-background /usr/share/backgrounds/devsecos/wallpaper.png
+# 5. Thème graphique (desktop) : fond d'écran, GRUB installé, Plymouth
+if [[ "$PROFILE" == "desktop" ]]; then
+  T=/usr/share/backgrounds/devsecos
+  # Fond d'écran par défaut (alternative Debian lue par XFCE)
+  if [[ -f "$T/wallpaper.png" ]]; then
+    update-alternatives --install /usr/share/images/desktop-base/desktop-background \
+      desktop-background "$T/wallpaper.png" 90
+    update-alternatives --set desktop-background "$T/wallpaper.png"
+  fi
+  # Menu GRUB du système installé + démarrage graphique
+  if [[ -f "$T/grub.png" ]]; then
+    {
+      echo "GRUB_BACKGROUND=\"$T/grub.png\""
+      echo "GRUB_GFXMODE=auto"
+      echo "GRUB_CMDLINE_LINUX_DEFAULT=\"quiet splash\""
+    } >> /etc/default/grub.d/90-devsecos.cfg
+  fi
+  # Animation de démarrage Plymouth
+  if command -v plymouth-set-default-theme >/dev/null && [[ -d /usr/share/plymouth/themes/devsecos ]]; then
+    plymouth-set-default-theme devsecos
+    for k in /boot/vmlinuz-*; do
+      [[ -e "$k" ]] && update-initramfs -u -k "${k#/boot/vmlinuz-}"
+    done
+    ok "Plymouth : thème devsecos actif"
+  fi
 fi
 
 # 6. Groupes utiles pour l'utilisateur live / futurs utilisateurs

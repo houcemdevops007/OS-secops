@@ -109,7 +109,7 @@ devsecos-update      # met à jour tous les outils DevSecOps
 | Ajouter un paquet « si disponible » | `packages/*.optional` (les paquets absents sont ignorés) |
 | Ajouter un outil GitHub | une fonction `t_monoutil` dans `scripts/install-devsecops-tools.sh` + l'ajouter à `COMMON_TOOLS` ou `DESKTOP_TOOLS` |
 | Ajouter des fichiers dans l'OS | `common/includes.chroot/` ou `profiles/<édition>/includes.chroot/` (arborescence copiée telle quelle) |
-| Changer le fond d'écran | `python3 tools/make-wallpaper.py "MonOS"` |
+| Changer les images (boot, connexion, bureau) | remplace `artwork/source/{boot,login,wallpaper}.png` puis `python3 tools/make-artwork.py` |
 | Activer Azure / GCP | `WITH_AZURE=1 WITH_GCLOUD=1` (dans le hook ou via `devsecos-update`) |
 
 ### Réutiliser sans ISO
@@ -119,6 +119,17 @@ sudo ./scripts/install-devsecops-tools.sh desktop        # ou server
 sudo ONLY="trivy k9s" ./scripts/install-devsecops-tools.sh server   # seulement certains outils
 sudo ./scripts/harden.sh server
 ```
+
+## 🎨 Thème graphique (Desktop)
+
+| Écran | Image source | Où elle apparaît |
+|---|---|---|
+| Menu de boot de l'ISO | `artwork/source/boot.png` | GRUB (UEFI) et isolinux (BIOS, recadré en 640x480), assombrie pour la lisibilité du menu |
+| Démarrage du système | `artwork/source/boot.png` | Menu GRUB du système installé et animation Plymouth (barre de progression, saisie LUKS) |
+| Écran de connexion | `artwork/source/login.png` | LightDM |
+| Bureau | `artwork/source/wallpaper.png` | Fond d'écran XFCE, appliqué à tous les écrans à la première connexion |
+
+Si un utilisateur a déjà changé son fond d'écran, `devsecos-set-wallpaper --force` remet celui de DevSecOS.
 
 ## 📁 Arborescence
 ```

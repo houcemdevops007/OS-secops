@@ -8,3 +8,6 @@ wireshark
 nmap
 default-jre
 gparted
+plymouth
+plymouth-themes
+x11-xserver-utils
