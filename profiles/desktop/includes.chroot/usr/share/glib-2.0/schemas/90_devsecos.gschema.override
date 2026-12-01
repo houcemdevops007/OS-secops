@@ -26,7 +26,6 @@ dynamic-workspaces=true
 
 [org.gnome.shell]
 favorite-apps=['install-debian.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Console.desktop', 'org.gnome.Terminal.desktop', 'firefox-esr.desktop', 'code.desktop', 'org.wireshark.Wireshark.desktop', 'zaproxy.desktop', 'org.gnome.Settings.desktop']
-enabled-extensions=['dash-to-dock@micxgx.gmail.com', 'appindicatorsupport@rgcjonas.gmail.com']
 
 [org.gnome.shell.extensions.dash-to-dock]
 dock-position='BOTTOM'

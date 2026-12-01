@@ -27,10 +27,11 @@ SQ="$W/filesystem.squashfs"
 if extract /live/filesystem.squashfs "$SQ"; then pass "squashfs extrait"; else fail "squashfs introuvable"; exit 1; fi
 unsquashfs -lls "$SQ" > "$W/list.txt" 2>/dev/null
 LIST="$W/list.txt"
-cat_fs() { unsquashfs -cat "$SQ" "$1" 2>/dev/null; }
+cat_fs() { local t="$W/cat.$$"; unsquashfs -cat "$SQ" "$1" > "$t" 2>/dev/null; cat "$t"; rm -f "$t"; }
+fs_grep() { local t="$W/fsgrep"; unsquashfs -cat "$SQ" "$1" > "$t" 2>/dev/null; grep -aqE "$2" "$t"; }
 has()    { grep -qE "squashfs-root$1( |$)" "$LIST"; }
 must_file() { if has "$1"; then pass "$2"; else fail "$2 — absent : $1"; fi; }
-must_grep() { if cat_fs "$1" | grep -qE "$2"; then pass "$3"; else fail "$3 — '$2' absent de $1"; fi; }
+must_grep() { if fs_grep "$1" "$2"; then pass "$3"; else fail "$3 — '$2' absent de $1"; fi; }
 
 section "Rapport du build (hook)"
 if cat_fs /usr/local/lib/devsecos/build-report.txt > "$W/report.txt" && [[ -s "$W/report.txt" ]]; then
@@ -70,19 +71,21 @@ if [[ "$PROFILE" == "desktop" ]]; then
   must_file /usr/share/backgrounds/devsecos/wallpaper.png "fond d'écran présent"
   must_file /usr/share/glib-2.0/schemas/90_devsecos.gschema.override "réglages GNOME présents"
   # Le schéma compilé doit contenir notre chemin de fond d'écran
-  if cat_fs /usr/share/glib-2.0/schemas/gschemas.compiled | grep -aq 'devsecos/wallpaper.png'; then
+  if fs_grep /usr/share/glib-2.0/schemas/gschemas.compiled 'devsecos/wallpaper.png'; then
     pass "fond d'écran compilé dans gschemas.compiled"
   else fail "fond d'écran NON compilé (glib-compile-schemas)"; fi
-  if cat_fs /usr/share/gnome-shell/gnome-shell-theme.gresource | grep -aq 'devsecos/login.png'; then
+  if fs_grep /usr/share/gnome-shell/gnome-shell-theme.gresource 'devsecos/login.png'; then
     pass "fond GDM intégré au thème gnome-shell"
   else fail "fond GDM absent du thème gnome-shell"; fi
   must_file /etc/dconf/db/gdm "base dconf GDM compilée (logo)"
-  for e in dash-to-dock@micxgx.gmail.com appindicatorsupport@rgcjonas.gmail.com; do
-    grep -q "extensions/$e" "$LIST" && pass "extension $e" || warnc "extension $e absente"
-  done
+  EXT="$(grep -oE 'squashfs-root/usr/share/gnome-shell/extensions/[^/ ]+( |$)' "$LIST" | sed 's|.*/||' | sort -u | tr '\n' ' ')"
+  out "     extensions installées : ${EXT:-aucune}"
+  echo "$EXT" | grep -q 'dash-to-dock' && pass "extension dock" || warnc "extension dash-to-dock absente"
+  echo "$EXT" | grep -qi 'appindicator' && pass "extension appindicator" || warnc "extension appindicator absente"
+  if fs_grep /usr/share/glib-2.0/schemas/gschemas.compiled 'dash-to-dock@micxgx'; then pass "extensions activées par défaut"; else fail "extensions non activées par défaut"; fi
 
   section "Plymouth / GRUB"
-  if grep -qE 'default\.plymouth -> .*devsecos' "$LIST" || cat_fs /etc/plymouth/plymouthd.conf | grep -q '^Theme=devsecos'; then
+  if grep -qE 'default\.plymouth -> .*devsecos' "$LIST" || fs_grep /etc/plymouth/plymouthd.conf '^Theme=devsecos'; then
     pass "Plymouth : thème devsecos par défaut"
   else fail "Plymouth : thème devsecos non sélectionné"; fi
   must_grep /etc/default/grub.d/90-devsecos.cfg 'GRUB_BACKGROUND=' "fond GRUB du système installé"
