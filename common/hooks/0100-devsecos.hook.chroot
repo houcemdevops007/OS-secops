@@ -1,0 +1,18 @@
+#!/bin/sh
+# Hook live-build : exécuté DANS le chroot de l'image pendant le build
+set -e
+export DEBIAN_FRONTEND=noninteractive
+D=/usr/local/lib/devsecos
+PROFILE="$(cat "$D/PROFILE")"
+
+echo "=== DevSecOS : outils ($PROFILE) ==="
+"$D/install-devsecops-tools.sh" "$PROFILE"
+
+echo "=== DevSecOS : durcissement ==="
+"$D/harden.sh" "$PROFILE"
+
+echo "=== DevSecOS : branding ==="
+"$D/branding.sh" "$PROFILE"
+
+# Ne jamais laisser de jeton dans l'image
+rm -f /root/.devsecos-gh-token

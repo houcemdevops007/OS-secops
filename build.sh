@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# =============================================================
+#  build.sh — construit l'ISO DevSecOS (desktop ou server)
+#  Usage : sudo ./build.sh desktop|server [--clean]
+#  Prérequis : hôte Debian/Ubuntu avec live-build, debootstrap
+# =============================================================
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROFILE="${1:-}"
+CLEAN="${2:-}"
+
+usage() { echo "Usage : sudo $0 desktop|server [--clean]"; exit 1; }
+[[ "$PROFILE" == "desktop" || "$PROFILE" == "server" ]] || usage
+[[ $EUID -eq 0 ]] || { echo "❌ Lance ce script en root (sudo)."; exit 1; }
+command -v lb >/dev/null || { echo "❌ live-build absent : apt install live-build debootstrap"; exit 1; }
+
+# shellcheck source=os.conf
+source "$ROOT_DIR/os.conf"
+
+BUILD_DIR="$ROOT_DIR/build/$PROFILE"
+OUT_DIR="$ROOT_DIR/out"
+mkdir -p "$BUILD_DIR" "$OUT_DIR"
+
+if [[ "$CLEAN" == "--clean" ]]; then
+  echo "🧹 Nettoyage de $BUILD_DIR"
+  (cd "$BUILD_DIR" && lb clean --purge) || true
+  rm -rf "${BUILD_DIR:?}/config"
+fi
+
+cd "$BUILD_DIR"
+
+# ---------- Options spécifiques au profil ----------
+if [[ "$PROFILE" == "desktop" ]]; then
+  DI_GUI="true"
+  BOOT_EXTRA="quiet splash"
+  LIVE_GROUPS="audio cdrom dip floppy video plugdev netdev sudo docker wireshark"
+else
+  DI_GUI="false"
+  BOOT_EXTRA="quiet"
+  LIVE_GROUPS="sudo docker adm"
+fi
+
+echo "⚙️  Configuration live-build ($OS_NAME $OS_VERSION — $PROFILE — Debian $DEBIAN_SUITE/$ARCH)"
+lb config \
+  --mode debian \
+  --distribution "$DEBIAN_SUITE" \
+  --architectures "$ARCH" \
+  --archive-areas "main contrib non-free non-free-firmware" \
+  --mirror-bootstrap "$MIRROR" \
+  --mirror-chroot "$MIRROR" \
+  --mirror-binary "$MIRROR" \
+  --security true \
+  --updates true \
+  --apt-recommends true \
+  --firmware-chroot true \
+  --firmware-binary true \
+  --binary-images iso-hybrid \
+  --bootloaders "grub-efi,syslinux" \
+  --debian-installer live \
+  --debian-installer-gui "$DI_GUI" \
+  --memtest none \
+  --apt-indices false \
+  --iso-application "$OS_NAME" \
+  --iso-publisher "$OS_MAINTAINER" \
+  --iso-volume "${OS_SLUG^^}_${PROFILE^^}" \
+  --image-name "${OS_SLUG}-${OS_VERSION}-${PROFILE}" \
+  --bootappend-live "boot=live components ${BOOT_EXTRA} hostname=${OS_SLUG}-${PROFILE} username=${LIVE_USER} locales=${LOCALE} keyboard-layouts=${KEYBOARD} timezone=${TIMEZONE}"
+
+# ---------- Injection des fichiers communs + profil ----------
+echo "📦 Copie des listes de paquets, hooks et fichiers"
+# Listes de paquets
+cp "$ROOT_DIR"/common/package-lists/*.list.chroot  config/package-lists/
+cp "$ROOT_DIR"/profiles/"$PROFILE"/package-lists/*.list.chroot config/package-lists/
+
+# Arborescences copiées telles quelles dans le système
+cp -a "$ROOT_DIR"/common/includes.chroot/. config/includes.chroot/
+cp -a "$ROOT_DIR"/profiles/"$PROFILE"/includes.chroot/. config/includes.chroot/
+
+# Scripts DevSecOS installés dans l'image (réutilisables après install)
+install -d config/includes.chroot/usr/local/lib/devsecos
+install -m 0755 "$ROOT_DIR"/scripts/*.sh config/includes.chroot/usr/local/lib/devsecos/
+install -m 0644 "$ROOT_DIR"/os.conf config/includes.chroot/usr/local/lib/devsecos/os.conf
+install -d config/includes.chroot/usr/local/lib/devsecos/packages
+install -m 0644 "$ROOT_DIR"/packages/*.optional config/includes.chroot/usr/local/lib/devsecos/packages/
+echo "$PROFILE" > config/includes.chroot/usr/local/lib/devsecos/PROFILE
+
+# Hooks exécutés dans le chroot pendant le build
+install -d config/hooks/normal
+install -m 0755 "$ROOT_DIR"/common/hooks/*.hook.chroot config/hooks/normal/
+
+# Jeton GitHub optionnel (supprimé par le hook, jamais présent dans l'ISO)
+if [[ -n "${GITHUB_TOKEN:-}" ]]; then
+  install -d -m 0700 config/includes.chroot/root
+  ( umask 077; echo "$GITHUB_TOKEN" > config/includes.chroot/root/.devsecos-gh-token )
+else
+  rm -f config/includes.chroot/root/.devsecos-gh-token
+fi
+
+# Groupes de l'utilisateur live
+install -d config/includes.chroot/etc/live/config.conf.d
+cat > config/includes.chroot/etc/live/config.conf.d/10-user.conf <<EOF
+LIVE_USER_DEFAULT_GROUPS="${LIVE_GROUPS}"
+LIVE_USER_FULLNAME="${OS_NAME} user"
+EOF
+
+# ---------- Build ----------
+echo "🚀 Build de l'ISO (compter 20 à 60 min selon la connexion)"
+lb build 2>&1 | tee "$OUT_DIR/build-${PROFILE}.log"
+
+ISO="$(ls -1t ./*.iso 2>/dev/null | head -1 || true)"
+if [[ -z "$ISO" ]]; then
+  echo "❌ Pas d'ISO produite — voir $OUT_DIR/build-${PROFILE}.log"
+  exit 1
+fi
+FINAL="$OUT_DIR/${OS_SLUG}-${OS_VERSION}-${PROFILE}-${ARCH}.iso"
+mv "$ISO" "$FINAL"
+(cd "$OUT_DIR" && sha256sum "$(basename "$FINAL")" > "$(basename "$FINAL").sha256")
+echo "✅ ISO prête : $FINAL"

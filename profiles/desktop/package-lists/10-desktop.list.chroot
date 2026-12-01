@@ -1,0 +1,10 @@
+task-xfce-desktop
+lightdm
+network-manager-gnome
+firefox-esr
+terminator
+openssh-server
+wireshark
+nmap
+default-jre
+gparted

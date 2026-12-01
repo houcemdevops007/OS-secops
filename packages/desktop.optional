@@ -1,0 +1,4 @@
+task-french-desktop xfce4-goodies firefox-esr-l10n-fr chromium
+keepassxc remmina virt-manager flatpak gnome-keyring seahorse
+fonts-firacode fonts-jetbrains-mono
+zenmap sqlmap nikto hashcat john

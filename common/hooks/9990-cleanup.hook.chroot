@@ -1,0 +1,6 @@
+#!/bin/sh
+# Nettoyage final pour réduire la taille de l'ISO
+set -e
+apt-get clean
+rm -rf /tmp/* /var/tmp/* /root/.cache /opt/pipx/.cache
+find /var/log -type f -name '*.log' -exec truncate -s 0 {} \;

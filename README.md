@@ -1,0 +1,157 @@
+# DevSecOS — ta distribution Linux DevSecOps
+
+Distribution basée sur **Debian 13 « trixie »**, disponible en deux éditions construites à partir du même code :
+
+| Édition | Usage | Interface | Installeur |
+|---|---|---|---|
+| **Desktop** | Poste de l'ingénieur DevSecOps et des candidats | XFCE (léger, adapté aux VM) | Live + Debian Installer graphique |
+| **Server** | VM Proxmox, bare-metal, runners CI, bastions | Console uniquement | Live + Debian Installer texte |
+
+Les deux ISO sont **hybrides** (DVD/clé USB) et démarrent en **BIOS et UEFI**. On peut les tester en mode live avant de les installer.
+
+---
+
+## 🧰 Outils inclus
+
+| Catégorie | Server | Desktop (en plus) |
+|---|---|---|
+| **Conteneurs** | Docker CE + Buildx + Compose, dive, hadolint | — |
+| **Kubernetes** | kubectl, Helm, k9s, kubectx/kubens | kind, Argo CD CLI, Kubescape |
+| **IaC** | Terraform, OpenTofu, tflint, terraform-docs, Ansible | Packer |
+| **Secrets** | Vault CLI, SOPS, age | — |
+| **Sécurité supply chain** | Trivy, Grype, Syft (SBOM), Cosign (signature) | — |
+| **Détection de secrets** | Gitleaks, TruffleHog | — |
+| **SAST / IaC scan** | Checkov | Semgrep, Bandit, ansible-lint, yamllint, pre-commit |
+| **Audit système** | Lynis, rkhunter, chkrootkit, AIDE, ClamAV, debsums | — |
+| **Réseau / pentest** | tcpdump, nmap | Wireshark, Zenmap, sqlmap, Nikto, OWASP ZAP |
+| **Cloud** | AWS CLI v2 (Azure / GCP en option) | — |
+| **Dev** | git, make, Python 3, pipx, shellcheck, jq, yq, tmux, vim | VS Code, Firefox ESR, Chromium, Terminator, KeePassXC, Remmina, virt-manager |
+
+\* nmap est installé sur les deux éditions (côté serveur via `packages/server.optional`).
+
+Les outils publiés sur GitHub sont toujours installés dans leur **dernière version**, avec **vérification SHA256** quand le projet publie ses sommes de contrôle. Les autres viennent des dépôts APT officiels signés (Docker, HashiCorp, Microsoft) ou de `dl.k8s.io`.
+
+## 🛡️ Sécurité intégrée
+
+**Baseline (appliquée dans l'ISO)** :
+- sysctl durci (kptr/dmesg restrict, ptrace, BPF, redirects, rp_filter, syncookies…)
+- modules noyau inutiles bloqués (cramfs, hfs, dccp, sctp…)
+- SSH : root interdit, 3 tentatives max, bannière légale. SSH est désactivé par défaut sur le desktop.
+- UFW : tout le trafic entrant est refusé. Seul SSH est autorisé sur le serveur.
+- fail2ban (sshd), auditd (identités, sudo, SSH, Docker, cron, modules), AppArmor
+- mises à jour de sécurité automatiques (unattended-upgrades)
+- core dumps désactivés, journald persistant
+- Docker : `no-new-privileges`, rotation des logs, `live-restore`
+
+**Strict (à lancer après l'installation, une fois ta clé SSH déposée)** :
+```bash
+sudo devsecos-harden server --strict
+```
+Ce mode active SSH par clé uniquement, une politique de mots de passe à 14 caractères minimum, umask 027, le verrouillage des comptes système et initialise les bases AIDE et rkhunter. Termine ensuite par `sudo lynis audit system`.
+
+> ⚠️ Docker publie ses ports **en contournant UFW** (règles iptables propres). Sur un serveur exposé, publie tes ports sur `127.0.0.1` ou utilise la chaîne `DOCKER-USER`.
+
+---
+
+## 🏗️ Construire les ISO
+
+### Option A — Hôte Debian 12/13 (VM Proxmox conseillée)
+```bash
+git clone https://github.com/houcemdevops007/OS-secops.git && cd OS-secops
+make deps          # installe live-build, xorriso, qemu…
+make server        # → out/devsecos-1.0-server-amd64.iso
+make desktop       # → out/devsecos-1.0-desktop-amd64.iso
+```
+
+### Option B — Docker, sur n'importe quel Linux x86_64
+```bash
+make docker-server
+make docker-desktop
+```
+> N'utilise pas le `live-build` d'Ubuntu : c'est une ancienne version incompatible. Le conteneur `debian:trixie` évite ce problème.
+> Sur un Mac Apple Silicon, construis plutôt sur ton Proxmox ou via la CI GitHub.
+
+### Option C — GitHub Actions
+Pousse le dépôt sur GitHub, puis va dans **Actions → Build DevSecOS ISO → Run workflow**. Les ISO sont disponibles en artefacts pendant 7 jours. Un tag `v*` déclenche aussi le build.
+
+**Durée / taille indicatives** : Server ≈ 20-30 min et environ 1,5 Go. Desktop ≈ 40-60 min et environ 3 Go. Prévois au moins 20 Go de disque libre.
+
+**Limite GitHub** : sans jeton, l'API GitHub autorise 60 appels par heure. Si tu enchaînes les builds :
+```bash
+export GITHUB_TOKEN=ghp_xxx   # le jeton est supprimé de l'image par le hook, il ne finit jamais dans l'ISO
+make server
+```
+
+## 🧪 Tester
+
+```bash
+make test-server     # QEMU/KVM, SSH redirigé sur localhost:2222
+make test-desktop
+```
+Mode live : utilisateur **`secops`**, mot de passe **`live`**.
+
+Sur **Proxmox** : envoie l'ISO dans `local → ISO Images`, puis crée une VM avec BIOS `OVMF (UEFI)`, machine `q35`, 2 vCPU et 4 Go de RAM (8 Go pour le desktop). Le `qemu-guest-agent` est déjà inclus dans l'édition server.
+
+Une fois le système démarré :
+```bash
+devsecos-check       # état et version de chaque outil + services de sécurité
+devsecos-update      # met à jour tous les outils DevSecOps
+```
+
+---
+
+## 🎨 Personnaliser
+
+| Je veux… | Fichier |
+|---|---|
+| Changer le nom, la version, la locale ou le fuseau horaire | `os.conf` |
+| Ajouter un paquet Debian indispensable | `common/package-lists/*.list.chroot` ou `profiles/<édition>/package-lists/` |
+| Ajouter un paquet « si disponible » | `packages/*.optional` (les paquets absents sont ignorés) |
+| Ajouter un outil GitHub | une fonction `t_monoutil` dans `scripts/install-devsecops-tools.sh` + l'ajouter à `COMMON_TOOLS` ou `DESKTOP_TOOLS` |
+| Ajouter des fichiers dans l'OS | `common/includes.chroot/` ou `profiles/<édition>/includes.chroot/` (arborescence copiée telle quelle) |
+| Changer le fond d'écran | `python3 tools/make-wallpaper.py "MonOS"` |
+| Activer Azure / GCP | `WITH_AZURE=1 WITH_GCLOUD=1` (dans le hook ou via `devsecos-update`) |
+
+### Réutiliser sans ISO
+Le script d'outillage fonctionne aussi sur une **Debian ou Ubuntu existante** (EC2, VM, WSL) :
+```bash
+sudo ./scripts/install-devsecops-tools.sh desktop        # ou server
+sudo ONLY="trivy k9s" ./scripts/install-devsecops-tools.sh server   # seulement certains outils
+sudo ./scripts/harden.sh server
+```
+
+## 📁 Arborescence
+```
+devsecos/
+├── os.conf                      # identité de la distrib
+├── build.sh                     # build live-build (desktop|server)
+├── Makefile                     # raccourcis (build, docker, test, lint)
+├── common/
+│   ├── package-lists/           # paquets communs indispensables
+│   ├── hooks/                   # scripts exécutés dans l'image pendant le build
+│   └── includes.chroot/         # fichiers communs (aliases shell…)
+├── profiles/
+│   ├── desktop/                 # XFCE, outils graphiques, fond d'écran, greeter
+│   └── server/                  # SSH, qemu-guest-agent, chrony
+├── packages/*.optional          # paquets installés s'ils existent
+├── scripts/
+│   ├── lib.sh                   # fonctions (APT, GitHub + SHA256, pipx)
+│   ├── install-devsecops-tools.sh
+│   ├── harden.sh                # baseline / --strict
+│   ├── branding.sh              # os-release, motd, GRUB, fond d'écran
+│   └── devsecos-check.sh
+├── docker/Dockerfile            # conteneur de build Debian
+└── .github/workflows/build-iso.yml
+```
+
+## 🔧 Dépannage
+- **Le build échoue sur un paquet** : regarde `out/build-<édition>.log`. Si ce paquet n'existe pas dans trixie, déplace-le dans `packages/*.optional`.
+- **Un outil manque après le build** : le résumé du hook liste les outils en échec. Lance `sudo ONLY="outil" devsecos-update`.
+- **Rebuild propre** : `sudo ./build.sh server --clean`.
+- **Exiger que tout réussisse** (CI) : `STRICT=1` dans le hook `common/hooks/0100-devsecos.hook.chroot`.
+
+## 🗺️ Pistes d'évolution
+- Preseed pour une installation serveur 100 % automatique (partitionnement LVM chiffré)
+- Image cloud / AMI AWS via Packer à partir du même script d'outillage
+- Rapport CIS automatisé (OpenSCAP) et SBOM de l'ISO elle-même (Syft), signé avec Cosign
+- Thème XFCE et icônes personnalisés

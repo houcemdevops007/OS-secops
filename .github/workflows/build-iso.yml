@@ -1,0 +1,58 @@
+name: Build DevSecOS ISO
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "Profil à construire"
+        type: choice
+        options: [both, server, desktop]
+        default: both
+  push:
+    tags: ["v*"]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get install -y shellcheck && make lint
+
+  build:
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [server, desktop]
+    steps:
+      - name: Filtrer le profil
+        if: github.event_name == 'workflow_dispatch' && inputs.profile != 'both' && inputs.profile != matrix.profile
+        run: echo "skip=true" >> "$GITHUB_ENV"
+
+      - name: Libérer de l'espace disque
+        if: env.skip != 'true'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: actions/checkout@v4
+        if: env.skip != 'true'
+
+      - name: Build ISO (${{ matrix.profile }})
+        if: env.skip != 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: make docker-${{ matrix.profile }}
+
+      - name: Publier l'ISO
+        if: env.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: devsecos-${{ matrix.profile }}
+          path: |
+            out/*.iso
+            out/*.sha256
+          retention-days: 7
+          compression-level: 0

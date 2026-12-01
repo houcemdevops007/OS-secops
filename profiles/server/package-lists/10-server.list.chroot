@@ -1,0 +1,5 @@
+openssh-server
+qemu-guest-agent
+chrony
+rsyslog
+logrotate
