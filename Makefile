@@ -11,7 +11,7 @@ ISO_DESKTOP := out/$(OS_SLUG)-$(OS_VERSION)-desktop-$(ARCH).iso
 ISO_SERVER  := out/$(OS_SLUG)-$(OS_VERSION)-server-$(ARCH).iso
 BUILDER     := devsecos-builder
 
-.PHONY: all desktop server deps docker-image docker-desktop docker-server test-desktop test-server lint clean
+.PHONY: all desktop server deps docker-image docker-desktop docker-server test-desktop test-server lint clean-build clean
 
 all: server desktop
 
@@ -40,6 +40,10 @@ test-desktop test-server: test-%:
 
 lint:
 	shellcheck -S warning -x build.sh scripts/*.sh common/hooks/*.hook.chroot
+
+clean-build:
+	sudo rm -rf build
+	@df -h . | tail -1
 
 clean:
 	sudo rm -rf build out

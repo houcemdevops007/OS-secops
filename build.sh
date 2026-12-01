@@ -19,6 +19,15 @@ command -v lb >/dev/null || { echo "❌ live-build absent : apt install live-bui
 source "$ROOT_DIR/os.conf"
 
 BUILD_DIR="$ROOT_DIR/build/$PROFILE"
+
+# Espace disque : un build consomme ~10 Go (server) à ~20 Go (desktop)
+NEED_GB=$([[ "$PROFILE" == "desktop" ]] && echo 20 || echo 12)
+FREE_GB=$(( $(df --output=avail -k "$ROOT_DIR" | tail -1) / 1024 / 1024 ))
+if (( FREE_GB < NEED_GB )); then
+  echo "❌ Espace libre insuffisant : ${FREE_GB} Go disponibles, ${NEED_GB} Go nécessaires."
+  echo "   Libère de la place : make clean-build  (supprime les builds, garde les ISO dans out/)"
+  exit 1
+fi
 OUT_DIR="$ROOT_DIR/out"
 mkdir -p "$BUILD_DIR" "$OUT_DIR"
 
@@ -120,3 +129,7 @@ FINAL="$OUT_DIR/${OS_SLUG}-${OS_VERSION}-${PROFILE}-${ARCH}.iso"
 mv "$ISO" "$FINAL"
 (cd "$OUT_DIR" && sha256sum "$(basename "$FINAL")" > "$(basename "$FINAL").sha256")
 echo "✅ ISO prête : $FINAL"
+
+# Libère l'espace (chroot, binary) en gardant le cache de paquets pour les prochains builds
+echo "🧹 Nettoyage du répertoire de build (cache conservé)"
+lb clean >/dev/null 2>&1 || true
