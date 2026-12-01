@@ -25,12 +25,30 @@ check Kubernetes kubectx     --help
 check Kubernetes kind        version
 check Kubernetes argocd      version --client --short
 check Kubernetes kubescape   version
+check Kubernetes oc          version --client
+check Kubernetes kustomize   version
+check Kubernetes helmfile    --version
+check Kubernetes flux        --version
+check Kubernetes kubeseal    --version
+check Kubernetes stern       --version
+check Kubernetes minikube    version --short
+check Kubernetes istioctl    version --remote=false
+check Kubernetes cilium      version --client
+check Kubernetes velero      version --client-only
+check Kubernetes kubeconform -v
+check Kubernetes kube-linter version
+check Kubernetes popeye      version
+check Kubernetes kyverno     version
 check IaC        terraform   version
 check IaC        tofu        version
 check IaC        tflint      --version
 check IaC        terraform-docs --version
 check IaC        packer      version
 check IaC        ansible     --version
+check IaC        terragrunt  --version
+check IaC        infracost   --version
+check IaC        conftest    --version
+check IaC        opa         version
 check Secrets    vault       version
 check Secrets    sops        --version
 check Secrets    age         --version
@@ -42,11 +60,22 @@ check Sécurité   gitleaks    version
 check Sécurité   trufflehog  --version
 check Sécurité   checkov     --version
 check Sécurité   semgrep     --version
+check Sécurité   dockle      --version
+check Sécurité   osv-scanner --version
+check Sécurité   nuclei      -version
+check Conteneurs crane       version
+check Conteneurs podman      --version
 check Sécurité   lynis       --version
 check Sécurité   nmap        --version
 check Cloud      aws         --version
 check Cloud      az          version
 check Cloud      gcloud      --version
+check Cloud      eksctl      version
+check Cloud      session-manager-plugin --version
+check Dev        gh          --version
+check Dev        yq          --version
+check Dev        lazygit     --version
+check Dev        lazydocker  --version
 check Desktop    code        --version
 if [[ -x /opt/zaproxy/zap.sh ]]; then
   printf "  ${G}✔${N} %-12s %-16s %s\n" Desktop zap "$(ls /opt/zaproxy/zap-*.jar 2>/dev/null | sed 's/.*zap-//;s/\.jar//' | head -1)"

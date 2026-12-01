@@ -1,6 +1,11 @@
 # Installés si disponibles dans la version Debian ciblée (sinon ignorés avec un warning)
-yq git-lfs btop mtr-tiny socat net-tools
+git-lfs btop mtr-tiny socat net-tools
 apparmor-profiles apparmor-profiles-extra
 rkhunter chkrootkit debsums aide clamav clamav-freshclam
 apt-listchanges cloud-guest-utils
 firmware-linux-free firmware-misc-nonfree
+# Conteneurs sans démon, clients et confort shell
+podman buildah skopeo
+postgresql-client mariadb-client redis-tools
+httpie ripgrep fd-find bat fzf direnv zsh ncdu
+whois ipcalc nmap

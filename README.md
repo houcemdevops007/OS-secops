@@ -11,25 +11,28 @@ Les deux ISO sont **hybrides** (DVD/clé USB) et démarrent en **BIOS et UEFI**.
 
 ---
 
-## 🧰 Outils inclus
+## 🧰 Outils inclus (identiques sur Desktop et Server)
 
-| Catégorie | Server | Desktop (en plus) |
-|---|---|---|
-| **Conteneurs** | Docker CE + Buildx + Compose, dive, hadolint | — |
-| **Kubernetes** | kubectl, Helm, k9s, kubectx/kubens | kind, Argo CD CLI, Kubescape |
-| **IaC** | Terraform, OpenTofu, tflint, terraform-docs, Ansible | Packer |
-| **Secrets** | Vault CLI, SOPS, age | — |
-| **Sécurité supply chain** | Trivy, Grype, Syft (SBOM), Cosign (signature) | — |
-| **Détection de secrets** | Gitleaks, TruffleHog | — |
-| **SAST / IaC scan** | Checkov | Semgrep, Bandit, ansible-lint, yamllint, pre-commit |
-| **Audit système** | Lynis, rkhunter, chkrootkit, AIDE, ClamAV, debsums | — |
-| **Réseau / pentest** | tcpdump, nmap | Wireshark, Zenmap, sqlmap, Nikto, OWASP ZAP |
-| **Cloud** | AWS CLI v2 (Azure / GCP en option) | — |
-| **Dev** | git, make, Python 3, pipx, shellcheck, jq, yq, tmux, vim | VS Code, Firefox ESR, Chromium, Terminator, KeePassXC, Remmina, virt-manager |
+| Catégorie | Outils |
+|---|---|
+| **Cloud** | AWS CLI v2, eksctl, Session Manager plugin, Google Cloud CLI (+ plugin GKE), Azure CLI |
+| **Kubernetes** | kubectl, Helm, helmfile, Kustomize, k9s, kubectx/kubens, stern, kind, minikube, popeye |
+| **OpenShift** | oc |
+| **GitOps / mesh / réseau** | Argo CD CLI, Flux, Istio (istioctl), Cilium CLI, Velero, kubeseal |
+| **Politiques / conformité K8s** | Kubescape, Kyverno CLI, kube-linter, kubeconform, OPA, Conftest |
+| **IaC** | Terraform, OpenTofu, Terragrunt, Packer, Ansible, tflint, terraform-docs, Infracost |
+| **Conteneurs** | Docker CE + Buildx + Compose, Podman, Buildah, Skopeo, crane, dive, lazydocker |
+| **Supply chain** | Trivy, Grype, Syft (SBOM), Cosign, Dockle, hadolint, osv-scanner |
+| **SAST / IaC scan / secrets** | Checkov, Semgrep, Bandit, cfn-lint, ansible-lint, yamllint, pre-commit, Gitleaks, TruffleHog |
+| **Secrets** | Vault CLI, SOPS, age |
+| **Pentest / audit** | Nuclei, nmap, tcpdump, Lynis, rkhunter, chkrootkit, AIDE, ClamAV |
+| **Dev** | git, gh, lazygit, yq, jq, Python 3, pipx, make, shellcheck, tmux, vim, zsh, fzf, ripgrep, bat, httpie, direnv |
+| **Clients BDD** | psql, mysql/mariadb, redis-cli |
 
-\* nmap est installé sur les deux éditions (côté serveur via `packages/server.optional`).
+**En plus sur le Desktop** : VS Code, OWASP ZAP, Wireshark, Zenmap, sqlmap, Nikto, Firefox, Chromium, KeePassXC, Remmina, virt-manager.
 
-Les outils publiés sur GitHub sont toujours installés dans leur **dernière version**, avec **vérification SHA256** quand le projet publie ses sommes de contrôle. Les autres viennent des dépôts APT officiels signés (Docker, HashiCorp, Microsoft) ou de `dl.k8s.io`.
+Les outils publiés sur GitHub sont toujours installés dans leur **dernière version**, avec **vérification SHA256** quand le projet publie ses sommes de contrôle. Les autres viennent des dépôts APT officiels signés (Docker, HashiCorp, Google Cloud, Microsoft) ou des sites officiels (`dl.k8s.io`, `get.helm.sh`, AWS, miroir OpenShift).
+Pour ne pas installer Azure ou GCP : `WITH_AZURE=0` / `WITH_GCLOUD=0`.
 
 ## 🛡️ Sécurité intégrée
 

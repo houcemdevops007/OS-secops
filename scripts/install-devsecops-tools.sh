@@ -10,8 +10,8 @@
 #
 #  Variables :
 #    STRICT=1        échoue si un seul outil échoue (défaut : 0 = continue)
-#    WITH_AZURE=1    installe Azure CLI   (défaut : 0)
-#    WITH_GCLOUD=1   installe Google Cloud CLI (défaut : 0)
+#    WITH_AZURE=0    n'installe pas Azure CLI        (défaut : 1)
+#    WITH_GCLOUD=0   n'installe pas Google Cloud CLI (défaut : 1)
 #    WITH_ZAP=0      n'installe pas OWASP ZAP sur le desktop (défaut : 1)
 #    ONLY="trivy k9s" n'installe que ces outils (noms des fonctions t_*)
 #    GITHUB_TOKEN    jeton GitHub pour lever la limite d'API
@@ -26,7 +26,7 @@ source "$SCRIPT_DIR/lib.sh"
 
 PROFILE="${1:-$(cat "$SCRIPT_DIR/PROFILE" 2>/dev/null || echo server)}"
 [[ "$PROFILE" == "desktop" || "$PROFILE" == "server" ]] || { err "Profil inconnu : $PROFILE"; exit 1; }
-STRICT="${STRICT:-0}"; WITH_AZURE="${WITH_AZURE:-0}"; WITH_GCLOUD="${WITH_GCLOUD:-0}"; WITH_ZAP="${WITH_ZAP:-1}"
+STRICT="${STRICT:-0}"; WITH_AZURE="${WITH_AZURE:-1}"; WITH_GCLOUD="${WITH_GCLOUD:-1}"; WITH_ZAP="${WITH_ZAP:-1}"
 ONLY="${ONLY:-}"
 PKG_DIR="$SCRIPT_DIR/packages"
 [[ -d "$PKG_DIR" ]] || PKG_DIR="$SCRIPT_DIR/../packages"
@@ -96,8 +96,7 @@ t_kubescape() {
 
 # ---------- Infrastructure as Code ----------
 t_hashicorp() {
-  local cn pkgs=(terraform vault)
-  [[ "$PROFILE" == "desktop" ]] && pkgs+=(packer)
+  local cn pkgs=(terraform vault packer)
   cn="$(repo_codename https://apt.releases.hashicorp.com bookworm)"
   add_apt_repo hashicorp https://apt.releases.hashicorp.com/gpg "https://apt.releases.hashicorp.com $cn main" \
     && apt_update && apt_install "${pkgs[@]}" || return 1
@@ -121,8 +120,7 @@ t_sops()   { install_from_github sops getsops/sops '/sops-v.*\.linux\.amd64$' '/
 t_age()    { apt_install_available age; }
 
 t_python_tools() {
-  local tools=(checkov)
-  [[ "$PROFILE" == "desktop" ]] && tools+=(semgrep ansible-lint pre-commit bandit yamllint)
+  local tools=(checkov semgrep ansible-lint pre-commit bandit yamllint cfn-lint)
   local t rc=0
   for t in "${tools[@]}"; do pipx_global "$t" || { warn "pipx : $t en échec"; rc=1; }; done
   return $rc
@@ -138,8 +136,61 @@ t_awscli() {
 t_azure()  { pipx_global azure-cli; }
 t_gcloud() {
   add_apt_repo google-cloud https://packages.cloud.google.com/apt/doc/apt-key.gpg \
-    "https://packages.cloud.google.com/apt cloud-sdk main" && apt_update && apt_install google-cloud-cli
+    "https://packages.cloud.google.com/apt cloud-sdk main" && apt_update \
+    && apt_install google-cloud-cli && apt_install_available google-cloud-cli-gke-gcloud-auth-plugin
 }
+
+# AWS : eksctl + Session Manager plugin (aws ssm start-session)
+t_aws_extras() {
+  local rc=0 a
+  install_from_github eksctl eksctl-io/eksctl 'eksctl_Linux_amd64\.tar\.gz$' 'eksctl_Linux_arm64\.tar\.gz$' || rc=1
+  [[ "$ARCH" == "amd64" ]] && a=ubuntu_64bit || a=ubuntu_arm64
+  fetch -o "$TMP_ROOT/ssm.deb" "https://s3.amazonaws.com/session-manager-downloads/plugin/latest/$a/session-manager-plugin.deb" \
+    && apt_install "$TMP_ROOT/ssm.deb" || rc=1
+  return $rc
+}
+
+# OpenShift : oc (miroir officiel Red Hat)
+t_oc() {
+  local f
+  [[ "$ARCH" == "amd64" ]] && f=openshift-client-linux.tar.gz || f=openshift-client-linux-arm64.tar.gz
+  fetch -o "$TMP_ROOT/$f" "https://mirror.openshift.com/pub/openshift-v4/clients/ocp/stable/$f" || return 1
+  tar -xzf "$TMP_ROOT/$f" -C "$TMP_ROOT" oc && install -m 0755 "$TMP_ROOT/oc" "$BIN_DIR/oc"
+}
+
+# ---------- Outils GitHub déclarés en table ----------
+# nom => "binaire|owner/repo|regex amd64|regex arm64"
+declare -A GH_SPEC=(
+  # Kubernetes / GitOps
+  [kustomize]='kustomize|kubernetes-sigs/kustomize|kustomize_v.*_linux_amd64\.tar\.gz$|kustomize_v.*_linux_arm64\.tar\.gz$'
+  [helmfile]='helmfile|helmfile/helmfile|helmfile_.*_linux_amd64\.tar\.gz$|helmfile_.*_linux_arm64\.tar\.gz$'
+  [flux]='flux|fluxcd/flux2|flux_.*_linux_amd64\.tar\.gz$|flux_.*_linux_arm64\.tar\.gz$'
+  [kubeseal]='kubeseal|bitnami-labs/sealed-secrets|kubeseal-.*-linux-amd64\.tar\.gz$|kubeseal-.*-linux-arm64\.tar\.gz$'
+  [stern]='stern|stern/stern|stern_.*_linux_amd64\.tar\.gz$|stern_.*_linux_arm64\.tar\.gz$'
+  [minikube]='minikube|kubernetes/minikube|/minikube-linux-amd64$|/minikube-linux-arm64$'
+  [istioctl]='istioctl|istio/istio|istioctl-[0-9.]+-linux-amd64\.tar\.gz$|istioctl-[0-9.]+-linux-arm64\.tar\.gz$'
+  [cilium]='cilium|cilium/cilium-cli|cilium-linux-amd64\.tar\.gz$|cilium-linux-arm64\.tar\.gz$'
+  [velero]='velero|vmware-tanzu/velero|velero-v.*-linux-amd64\.tar\.gz$|velero-v.*-linux-arm64\.tar\.gz$'
+  [kubeconform]='kubeconform|yannh/kubeconform|kubeconform-linux-amd64\.tar\.gz$|kubeconform-linux-arm64\.tar\.gz$'
+  [kube_linter]='kube-linter|stackrox/kube-linter|/kube-linter-linux\.tar\.gz$|/kube-linter-linux_arm64\.tar\.gz$'
+  [popeye]='popeye|derailed/popeye|popeye_linux_amd64\.tar\.gz$|popeye_linux_arm64\.tar\.gz$'
+  [kyverno]='kyverno|kyverno/kyverno|kyverno-cli_v.*_linux_x86_64\.tar\.gz$|kyverno-cli_v.*_linux_arm64\.tar\.gz$'
+  # IaC / politiques
+  [terragrunt]='terragrunt|gruntwork-io/terragrunt|/terragrunt_linux_amd64$|/terragrunt_linux_arm64$'
+  [infracost]='infracost|infracost/infracost|infracost-linux-amd64\.tar\.gz$|infracost-linux-arm64\.tar\.gz$'
+  [conftest]='conftest|open-policy-agent/conftest|conftest_.*_Linux_x86_64\.tar\.gz$|conftest_.*_Linux_arm64\.tar\.gz$'
+  [opa]='opa|open-policy-agent/opa|/opa_linux_amd64_static$|/opa_linux_arm64_static$'
+  # Conteneurs / registres / sécurité
+  [crane]='crane|google/go-containerregistry|go-containerregistry_Linux_x86_64\.tar\.gz$|go-containerregistry_Linux_arm64\.tar\.gz$'
+  [dockle]='dockle|goodwithtech/dockle|_Linux-64bit\.deb$|_Linux-ARM64\.deb$'
+  [osv_scanner]='osv-scanner|google/osv-scanner|/osv-scanner_linux_amd64$|/osv-scanner_linux_arm64$'
+  [nuclei]='nuclei|projectdiscovery/nuclei|nuclei_.*_linux_amd64\.zip$|nuclei_.*_linux_arm64\.zip$'
+  # Dev / productivité
+  [yq]='yq|mikefarah/yq|/yq_linux_amd64$|/yq_linux_arm64$'
+  [gh]='gh|cli/cli|gh_.*_linux_amd64\.deb$|gh_.*_linux_arm64\.deb$'
+  [lazygit]='lazygit|jesseduffield/lazygit|lazygit_.*_Linux_x86_64\.tar\.gz$|lazygit_.*_Linux_arm64\.tar\.gz$'
+  [lazydocker]='lazydocker|jesseduffield/lazydocker|lazydocker_.*_Linux_x86_64\.tar\.gz$|lazydocker_.*_Linux_arm64\.tar\.gz$'
+)
 
 # ---------- Desktop uniquement ----------
 t_vscode() {
@@ -174,20 +225,37 @@ EOF
 t_completions() {
   local d=/etc/bash_completion.d c
   install -d "$d"
-  for c in kubectl helm kind k9s argocd cosign trivy grype syft gitleaks tofu kubescape; do
+  for c in kubectl helm kind k9s argocd cosign trivy grype syft gitleaks tofu kubescape \
+           kustomize helmfile flux stern minikube istioctl cilium velero kyverno eksctl oc gh yq crane; do
     command -v "$c" >/dev/null && "$c" completion bash > "$d/$c" 2>/dev/null || rm -f "$d/$c"
   done
   command -v terraform >/dev/null && echo "complete -C $(command -v terraform) terraform tf" > "$d/terraform"
   command -v aws_completer >/dev/null && echo "complete -C $(command -v aws_completer) aws" > "$d/aws"
+  command -v packer >/dev/null && echo "complete -C $(command -v packer) packer" > "$d/packer"
+  command -v vault >/dev/null && echo "complete -C $(command -v vault) vault" > "$d/vault"
   return 0
 }
 
 # ============================================================
 #  Sélection par profil
 # ============================================================
-COMMON_TOOLS=(base docker dive hadolint kubectl helm k9s kubectx hashicorp opentofu terraform_tools
-              trivy grype syft cosign gitleaks trufflehog sops age python_tools awscli)
-DESKTOP_TOOLS=(kind argocd kubescape vscode)
+COMMON_TOOLS=(
+  base docker
+  # Kubernetes / OpenShift / GitOps
+  kubectl helm k9s kubectx kind argocd kubescape oc
+  kustomize helmfile flux kubeseal stern minikube istioctl cilium velero
+  kubeconform kube_linter popeye kyverno
+  # IaC
+  hashicorp opentofu terraform_tools terragrunt infracost conftest opa
+  # Conteneurs / supply chain / sécurité
+  dive hadolint dockle crane trivy grype syft cosign osv_scanner nuclei
+  gitleaks trufflehog sops age python_tools
+  # Cloud
+  awscli aws_extras
+  # Dev
+  yq gh lazygit lazydocker
+)
+DESKTOP_TOOLS=(vscode)
 
 TOOLS=("${COMMON_TOOLS[@]}")
 [[ "$PROFILE" == "desktop" ]] && TOOLS+=("${DESKTOP_TOOLS[@]}")
@@ -200,9 +268,16 @@ TOOLS+=(completions)
 
 log "Profil : $PROFILE — $DISTRO_ID $DISTRO_CODENAME ($ARCH) — ${#TOOLS[@]} étapes"
 for t in "${TOOLS[@]}"; do
-  if ! declare -F "t_$t" >/dev/null; then warn "Outil inconnu : $t"; continue; fi
   log "──── $t ────"
-  if "t_$t"; then OK_LIST+=("$t"); ok "$t"; else FAIL_LIST+=("$t"); err "$t"; fi
+  if declare -F "t_$t" >/dev/null; then
+    cmd=("t_$t")
+  elif [[ -n "${GH_SPEC[$t]:-}" ]]; then
+    IFS='|' read -r g_bin g_repo g_rx64 g_rxarm <<<"${GH_SPEC[$t]}"
+    cmd=(install_from_github "$g_bin" "$g_repo" "$g_rx64" "$g_rxarm")
+  else
+    warn "Outil inconnu : $t"; continue
+  fi
+  if "${cmd[@]}"; then OK_LIST+=("$t"); ok "$t"; else FAIL_LIST+=("$t"); err "$t"; fi
 done
 
 # Version installée, utile pour devsecos-check
