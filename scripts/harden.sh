@@ -95,37 +95,19 @@ ClientAliveInterval 300
 ClientAliveCountMax 2
 Banner /etc/issue.net
 EOF
-if [[ "$PROFILE" == "desktop" ]]; then
-  # Sur un poste de travail, SSH entrant est désactivé par défaut
-  systemctl disable ssh.service >/dev/null 2>&1 || true
-fi
+systemctl enable ssh.service >/dev/null 2>&1 || true   # SSH actif sur les deux éditions
 
 # 6. Pare-feu UFW (deny entrant, SSH autorisé sur le serveur)
 if command -v ufw >/dev/null; then
   sed -i 's/^IPV6=.*/IPV6=yes/' /etc/default/ufw
   sed -i 's/^DEFAULT_INPUT_POLICY=.*/DEFAULT_INPUT_POLICY="DROP"/' /etc/default/ufw
   sed -i 's/^DEFAULT_OUTPUT_POLICY=.*/DEFAULT_OUTPUT_POLICY="ACCEPT"/' /etc/default/ufw
-  [[ "$PROFILE" == "server" ]] && { ufw allow 22/tcp comment 'SSH' >/dev/null 2>&1 || warn "ufw allow ssh (sera réessayé au boot)"; }
+  ufw allow 22/tcp comment 'SSH' >/dev/null 2>&1 || warn "ufw allow ssh : sera appliqué au premier démarrage"
   sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
   systemctl enable ufw.service >/dev/null 2>&1 || true
 fi
-# Filet de sécurité : la règle SSH est (ré)appliquée au premier boot côté serveur
-if [[ "$PROFILE" == "server" ]]; then
-  cat > /etc/systemd/system/devsecos-firstboot.service <<'EOF'
-[Unit]
-Description=DevSecOS - configuration au premier démarrage
-After=network-online.target ufw.service
-ConditionPathExists=!/var/lib/devsecos/firstboot.done
-
-[Service]
-Type=oneshot
-ExecStart=/bin/sh -c 'ufw allow 22/tcp comment SSH; ufw --force enable; mkdir -p /var/lib/devsecos; touch /var/lib/devsecos/firstboot.done'
-
-[Install]
-WantedBy=multi-user.target
-EOF
-  systemctl enable devsecos-firstboot.service >/dev/null 2>&1 || true
-fi
+# Finalisation au premier démarrage (pare-feu, dépôts, retrait de l'installeur)
+systemctl enable devsecos-firstboot.service >/dev/null 2>&1 || warn "devsecos-firstboot.service non activé"
 
 # 7. Fail2ban
 install -d /etc/fail2ban/jail.d
@@ -252,6 +234,6 @@ EOF
   ok "Strict appliqué — audit conseillé : sudo lynis audit system"
 fi
 
-# Applique sysctl si on n'est pas dans un chroot de build
-if [[ -d /run/systemd/system ]]; then sysctl --system >/dev/null 2>&1 || true; fi
+# Applique sysctl uniquement sur un vrai système (jamais pendant le build, pour ne pas toucher l'hôte)
+if ! ischroot 2>/dev/null && [[ -d /run/systemd/system ]]; then sysctl --system >/dev/null 2>&1 || true; fi
 exit 0

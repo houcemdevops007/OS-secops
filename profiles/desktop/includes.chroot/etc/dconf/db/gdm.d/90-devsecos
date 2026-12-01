@@ -1,0 +1,8 @@
+# Écran de connexion GDM
+[org/gnome/login-screen]
+logo='/usr/share/pixmaps/devsecos-logo.png'
+banner-message-enable=false
+
+[org/gnome/desktop/interface]
+color-scheme='prefer-dark'
+accent-color='green'

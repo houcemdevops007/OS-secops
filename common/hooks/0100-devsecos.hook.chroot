@@ -1,18 +1,36 @@
-#!/bin/sh
-# Hook live-build : exécuté DANS le chroot de l'image pendant le build
-set -e
+#!/bin/bash
+# Hook live-build : exécuté DANS le chroot de l'image pendant le build.
+# Chaque étape est journalisée dans /usr/local/lib/devsecos/build-report.txt
+# (lu par tests/verify-iso.sh). Le build échoue si le durcissement ou le branding échoue.
 export DEBIAN_FRONTEND=noninteractive
 D=/usr/local/lib/devsecos
+R="$D/build-report.txt"
 PROFILE="$(cat "$D/PROFILE")"
+LOGDIR=/tmp/devsecos-hook; mkdir -p "$LOGDIR"
+: > "$R"
+FATAL=0
 
-echo "=== DevSecOS : outils ($PROFILE) ==="
-"$D/install-devsecops-tools.sh" "$PROFILE"
+run() {  # run <nom> <bloquant 0|1> <commande...>
+  local name="$1" fatal="$2"; shift 2
+  echo "================= DevSecOS : $name ($PROFILE) ================="
+  "$@" 2>&1 | tee "$LOGDIR/$name.log"
+  local rc=${PIPESTATUS[0]}
+  echo "$name: rc=$rc" >> "$R"
+  if (( rc != 0 )); then
+    echo "!!! DevSecOS : étape '$name' en échec (rc=$rc)"
+    grep -E '\[ fail \]|\[ warn \]' "$LOGDIR/$name.log" | sed "s/^/  $name> /" >> "$R"
+    (( fatal )) && FATAL=1
+  fi
+}
 
-echo "=== DevSecOS : durcissement ==="
-"$D/harden.sh" "$PROFILE"
-
-echo "=== DevSecOS : branding ==="
-"$D/branding.sh" "$PROFILE"
+run outils     0 "$D/install-devsecops-tools.sh" "$PROFILE"
+grep -E 'Résumé|En échec' "$LOGDIR/outils.log" | sed 's/\x1b\[[0-9;]*m//g; s/^/  outils> /' >> "$R"
+run durcissement 1 "$D/harden.sh" "$PROFILE"
+run branding     1 "$D/branding.sh" "$PROFILE"
 
 # Ne jamais laisser de jeton dans l'image
 rm -f /root/.devsecos-gh-token
+sed -i 's/\x1b\[[0-9;]*m//g' "$R"
+echo "================= Rapport DevSecOS ================="
+cat "$R"
+exit $FATAL

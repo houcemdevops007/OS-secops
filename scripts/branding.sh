@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # =============================================================
-#  branding.sh — identité visuelle DevSecOS (nom, motd, GRUB, bureau)
-#  On garde ID=debian et VERSION_CODENAME pour rester compatible
-#  avec tous les dépôts et scripts tiers.
+#  branding.sh — identité DevSecOS (nom, motd, GRUB, GNOME, GDM,
+#  Plymouth, Calamares). On garde ID=debian et VERSION_CODENAME
+#  pour rester compatible avec tous les dépôts et scripts tiers.
+#  Chaque étape est vérifiée : le script échoue (code 1) si une
+#  étape importante rate, pour que le build ne passe pas en silence.
 # =============================================================
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -13,29 +15,40 @@ if [[ -f "$SCRIPT_DIR/os.conf" ]]; then CONF="$SCRIPT_DIR/os.conf"; else CONF="$
 source "$CONF"
 PROFILE="${1:-$(cat "$SCRIPT_DIR/PROFILE" 2>/dev/null || echo server)}"
 
-# 1. os-release (dpkg-divert : les mises à jour de base-files ne l'écraseront pas)
-if ! dpkg-divert --list /usr/lib/os-release | grep -q devsecos; then
-  dpkg-divert --package devsecos --no-rename --add --divert /usr/lib/os-release.debian /usr/lib/os-release
-  cp -a /usr/lib/os-release /usr/lib/os-release.debian
-fi
-BASE_LABEL="$(. /usr/lib/os-release.debian && echo "${NAME%% *} ${VERSION_ID:-}")"   # ex. "Debian 13"
-sed -e "s|^PRETTY_NAME=.*|PRETTY_NAME=\"${OS_NAME} ${OS_VERSION} ${PROFILE^} (${BASE_LABEL})\"|" \
-    -e "s|^NAME=.*|NAME=\"${OS_NAME}\"|" \
-    -e "s|^HOME_URL=.*|HOME_URL=\"${OS_URL}\"|" \
-    /usr/lib/os-release.debian > /usr/lib/os-release
-cat >> /usr/lib/os-release <<EOF
+FAILS=()
+step_ok()   { ok "$1"; }
+step_fail() { err "$1"; FAILS+=("$1"); }
+check()     { local msg="$1"; shift; if "$@"; then step_ok "$msg"; else step_fail "$msg"; fi; }
+
+# ---------- 1. os-release (dpkg-divert : base-files ne l'écrasera pas) ----------
+set_os_release() {
+  if ! dpkg-divert --list /usr/lib/os-release | grep -q devsecos; then
+    dpkg-divert --package devsecos --no-rename --add --divert /usr/lib/os-release.debian /usr/lib/os-release || return 1
+    cp -a /usr/lib/os-release /usr/lib/os-release.debian || return 1
+  fi
+  local base
+  base="$(. /usr/lib/os-release.debian && echo "${NAME%% *} ${VERSION_ID:-}")"
+  sed -e "s|^PRETTY_NAME=.*|PRETTY_NAME=\"${OS_NAME} ${OS_VERSION} ${PROFILE^} (${base})\"|" \
+      -e "s|^NAME=.*|NAME=\"${OS_NAME}\"|" \
+      -e "s|^HOME_URL=.*|HOME_URL=\"${OS_URL}\"|" \
+      /usr/lib/os-release.debian > /usr/lib/os-release || return 1
+  cat >> /usr/lib/os-release <<EOF
 VARIANT="${PROFILE^}"
 VARIANT_ID=${PROFILE}
 DEVSECOS_VERSION="${OS_VERSION}"
 DEVSECOS_CODENAME="${OS_CODENAME}"
 EOF
-ln -sf ../usr/lib/os-release /etc/os-release
-printf '%s %s (%s) — %s\n' "$OS_NAME" "$OS_VERSION" "$OS_CODENAME" "$PROFILE" > /etc/devsecos-release
+  ln -sf ../usr/lib/os-release /etc/os-release
+  printf '%s %s (%s) — %s\n' "$OS_NAME" "$OS_VERSION" "$OS_CODENAME" "$PROFILE" > /etc/devsecos-release
+}
+check "os-release" set_os_release
 
-# 2. Console : /etc/issue + motd dynamique
-printf '%s %s %s \\n \\l\n\n' "$OS_NAME" "$OS_VERSION" "${PROFILE^}" > /etc/issue
-: > /etc/motd
-cat > /etc/update-motd.d/05-devsecos <<EOF
+# ---------- 2. Console : /etc/issue + motd ----------
+set_motd() {
+  printf '%s %s %s \\n \\l\n\n' "$OS_NAME" "$OS_VERSION" "${PROFILE^}" > /etc/issue
+  : > /etc/motd
+  install -d /etc/update-motd.d
+  cat > /etc/update-motd.d/05-devsecos <<EOF
 #!/bin/sh
 cat <<'BANNER'
   ____             ____            ___  ____
@@ -50,68 +63,103 @@ echo "  devsecos-update   : mise à jour des outils DevSecOps"
 echo "  devsecos-harden   : durcissement (--strict après install)"
 echo
 EOF
-chmod 0755 /etc/update-motd.d/05-devsecos
+  chmod 0755 /etc/update-motd.d/05-devsecos
+}
+check "motd / issue" set_motd
 
-# 3. GRUB du système installé
-install -d /etc/default/grub.d
-echo "GRUB_DISTRIBUTOR=\"${OS_NAME}\"" > /etc/default/grub.d/90-devsecos.cfg
-
-# 4. Commandes utilitaires
-ln -sf "$SCRIPT_DIR/devsecos-check.sh" /usr/local/bin/devsecos-check
-ln -sf "$SCRIPT_DIR/harden.sh" /usr/local/bin/devsecos-harden
-cat > /usr/local/bin/devsecos-update <<EOF
-#!/bin/sh
-exec sudo "$SCRIPT_DIR/install-devsecops-tools.sh" "\$@"
-EOF
-chmod 0755 /usr/local/bin/devsecos-update
-
-# 5. Thème graphique (desktop) : fond d'écran, GRUB installé, Plymouth
-if [[ "$PROFILE" == "desktop" ]]; then
-  T=/usr/share/backgrounds/devsecos
-  # Fond d'écran par défaut (alternative Debian lue par XFCE)
-  if [[ -f "$T/wallpaper.png" ]]; then
-    update-alternatives --install /usr/share/images/desktop-base/desktop-background \
-      desktop-background "$T/wallpaper.png" 90
-    update-alternatives --set desktop-background "$T/wallpaper.png"
-  fi
-  # Menu GRUB du système installé + démarrage graphique
-  if [[ -f "$T/grub.png" ]]; then
-    {
-      echo "GRUB_BACKGROUND=\"$T/grub.png\""
+# ---------- 3. GRUB du système installé ----------
+set_grub() {
+  install -d /etc/default/grub.d
+  {
+    echo "GRUB_DISTRIBUTOR=\"${OS_NAME}\""
+    if [[ "$PROFILE" == "desktop" && -f /usr/share/backgrounds/devsecos/grub.png ]]; then
+      echo "GRUB_BACKGROUND=\"/usr/share/backgrounds/devsecos/grub.png\""
       echo "GRUB_GFXMODE=auto"
       echo "GRUB_CMDLINE_LINUX_DEFAULT=\"quiet splash\""
-    } >> /etc/default/grub.d/90-devsecos.cfg
-  fi
-  # Animation de démarrage Plymouth
-  if command -v plymouth-set-default-theme >/dev/null && [[ -d /usr/share/plymouth/themes/devsecos ]]; then
-    plymouth-set-default-theme devsecos
-    for k in /boot/vmlinuz-*; do
-      [[ -e "$k" ]] && update-initramfs -u -k "${k#/boot/vmlinuz-}"
-    done
-    ok "Plymouth : thème devsecos actif"
-  fi
-fi
+    fi
+  } > /etc/default/grub.d/90-devsecos.cfg
+}
+check "GRUB (installé)" set_grub
 
-# 7. Installeur graphique Calamares (desktop)
-if [[ "$PROFILE" == "desktop" && -d /etc/calamares && -d "$SCRIPT_DIR/calamares" ]]; then
-  install -d /etc/calamares/branding/devsecos /etc/calamares/modules
-  cp -a "$SCRIPT_DIR/calamares/branding/devsecos/." /etc/calamares/branding/devsecos/
-  cp "$SCRIPT_DIR"/calamares/modules/*.conf /etc/calamares/modules/
-  [[ -f /etc/calamares/settings.conf ]] && sed -i -E 's/^([[:space:]]*branding:[[:space:]]*).*/\1devsecos/' /etc/calamares/settings.conf
-  # Lanceur « Installer DevSecOS » (menu + bureau de la session live)
-  L=/usr/share/applications/install-debian.desktop
-  if [[ -f "$L" ]]; then
-    sed -i -e 's/^Name=.*/Name=Installer DevSecOS/' -e 's/^GenericName=.*/GenericName=Installeur/' \
-           -e 's/^Comment=.*/Comment=Installer DevSecOS sur le disque/' -e '/^\(Name\|GenericName\|Comment\)\[/d' \
-           -e 's|^Icon=.*|Icon=/etc/calamares/branding/devsecos/logo.png|' "$L"
-    install -d /etc/skel/Desktop
-    install -m 0755 "$L" /etc/skel/Desktop/install-devsecos.desktop
-  fi
-  ok "Calamares : branding DevSecOS"
-fi
+# ---------- 4. Commandes utilitaires ----------
+set_commands() {
+  ln -sf "$SCRIPT_DIR/devsecos-check.sh" /usr/local/bin/devsecos-check &&
+  ln -sf "$SCRIPT_DIR/harden.sh" /usr/local/bin/devsecos-harden &&
+  printf '#!/bin/sh\nexec sudo "%s/install-devsecops-tools.sh" "$@"\n' "$SCRIPT_DIR" > /usr/local/bin/devsecos-update &&
+  chmod 0755 /usr/local/bin/devsecos-update
+}
+check "commandes devsecos-*" set_commands
 
-# 6. Groupes utiles pour l'utilisateur live / futurs utilisateurs
+# ---------- 5. Groupes ----------
 groupadd -f docker
 [[ "$PROFILE" == "desktop" ]] && groupadd -f wireshark
+
+# ---------- 6. Service de premier démarrage ----------
+check "service devsecos-firstboot" systemctl enable devsecos-firstboot.service
+
+# ============================ DESKTOP ============================
+if [[ "$PROFILE" == "desktop" ]]; then
+
+  # 7. GNOME : fond d'écran, thème sombre vert, dock, favoris
+  set_gnome() {
+    [[ -f /usr/share/glib-2.0/schemas/90_devsecos.gschema.override ]] || return 1
+    glib-compile-schemas /usr/share/glib-2.0/schemas/ 2>&1 | grep -v '^$' || true
+    [[ -s /usr/share/glib-2.0/schemas/gschemas.compiled ]]
+  }
+  check "GNOME : réglages par défaut (fond, sombre, dock)" set_gnome
+
+  # 8. GDM : logo + image de fond de l'écran de connexion
+  set_gdm() {
+    install -m 0644 "$SCRIPT_DIR/calamares/branding/devsecos/logo.png" /usr/share/pixmaps/devsecos-logo.png &&
+    dconf update &&
+    "$SCRIPT_DIR/gdm-background.sh" /usr/share/backgrounds/devsecos/login.png
+  }
+  check "GDM : écran de connexion" set_gdm
+
+  # 9. Plymouth (animation de démarrage)
+  set_plymouth() {
+    command -v plymouth-set-default-theme >/dev/null || return 1
+    plymouth-set-default-theme devsecos || return 1
+    local k rc=0
+    for k in /boot/vmlinuz-*; do
+      [[ -e "$k" ]] && { update-initramfs -u -k "${k#/boot/vmlinuz-}" || rc=1; }
+    done
+    return $rc
+  }
+  check "Plymouth : thème devsecos" set_plymouth
+
+  # 10. Calamares (installeur graphique)
+  set_calamares() {
+    [[ -d /etc/calamares ]] || { err "/etc/calamares absent (paquet calamares-settings-debian ?)"; return 1; }
+    install -d /etc/calamares/branding/devsecos /etc/calamares/modules
+    cp -a "$SCRIPT_DIR/calamares/branding/devsecos/." /etc/calamares/branding/devsecos/ || return 1
+    cp "$SCRIPT_DIR"/calamares/modules/*.conf /etc/calamares/modules/ || return 1
+    sed -i -E 's/^([[:space:]]*branding:[[:space:]]*).*/\1devsecos/' /etc/calamares/settings.conf || return 1
+    grep -qE '^[[:space:]]*branding:[[:space:]]*devsecos' /etc/calamares/settings.conf || return 1
+    # Lanceur(s) « Install Debian » → « Installer DevSecOS »
+    local L found=0
+    for L in /usr/share/applications/*install-debian*.desktop /usr/share/applications/calamares*.desktop; do
+      [[ -f "$L" ]] || continue
+      found=1
+      sed -i -e 's/^Name=.*/Name=Installer DevSecOS/' -e 's/^GenericName=.*/GenericName=Installeur/' \
+             -e 's/^Comment=.*/Comment=Installer DevSecOS sur le disque/' -e '/^\(Name\|GenericName\|Comment\)\[/d' \
+             -e 's|^Icon=.*|Icon=/etc/calamares/branding/devsecos/logo.png|' "$L"
+    done
+    (( found )) || warn "Aucun lanceur Calamares trouvé dans /usr/share/applications"
+    # Icône posée sur le bureau live par calamares-settings-debian : même renommage
+    local S
+    for S in $(grep -rl 'install-debian\|calamares' /etc/skel /usr/share/calamares 2>/dev/null | grep '\.desktop$' || true); do
+      sed -i -e 's/^Name=.*/Name=Installer DevSecOS/' -e '/^Name\[/d' \
+             -e 's|^Icon=.*|Icon=/etc/calamares/branding/devsecos/logo.png|' "$S"
+    done
+    return 0
+  }
+  check "Calamares : branding DevSecOS" set_calamares
+fi
+
+if ((${#FAILS[@]})); then
+  err "Branding : ${#FAILS[@]} étape(s) en échec : ${FAILS[*]}"
+  exit 1
+fi
 ok "Branding ${OS_NAME} appliqué"
 exit 0

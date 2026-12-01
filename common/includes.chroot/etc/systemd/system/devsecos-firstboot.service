@@ -1,0 +1,12 @@
+[Unit]
+Description=DevSecOS - finalisation au premier démarrage
+After=local-fs.target network.target ufw.service
+ConditionPathExists=!/var/lib/devsecos/firstboot.done
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/devsecos/firstboot.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

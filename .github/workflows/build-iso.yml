@@ -21,11 +21,14 @@ jobs:
   build:
     needs: lint
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
         profile: [server, desktop]
+    env:
+      P: ${{ matrix.profile }}
+      WORK: /mnt/work
     steps:
       - name: Filtrer le profil
         if: github.event_name == 'workflow_dispatch' && inputs.profile != 'both' && inputs.profile != matrix.profile
@@ -34,25 +37,59 @@ jobs:
       - name: Libérer de l'espace disque
         if: env.skip != 'true'
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h / /mnt
 
       - uses: actions/checkout@v4
         if: env.skip != 'true'
 
-      - name: Build ISO (${{ matrix.profile }})
+      - name: Préparer le répertoire de build (/mnt, plus d'espace)
+        if: env.skip != 'true'
+        run: |
+          sudo mkdir -p "$WORK" && sudo chown "$USER" "$WORK"
+          rsync -a ./ "$WORK"/
+
+      - name: Build ISO
+        id: build
         if: env.skip != 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: make docker-${{ matrix.profile }}
+        run: cd "$WORK" && make docker-$P
+
+      - name: Vérifier l'ISO
+        id: verify
+        if: env.skip != 'true' && steps.build.outcome == 'success'
+        run: |
+          cd "$WORK"
+          ISO="$(ls out/*-$P-*.iso | head -1)"
+          docker run --rm --privileged -v "$WORK":/work -w /work devsecos-builder \
+            bash tests/verify-iso.sh "$ISO" "$P"
+
+      - name: Publier le diagnostic (annotations)
+        if: always() && env.skip != 'true'
+        run: |
+          cd "$WORK"
+          enc() { sed -e 's/%/%25/g' | sed -e ':a;N;$!ba;s/\n/%0A/g' | cut -c1-60000; }
+          if [ -f "out/verify-$P.txt" ]; then
+            echo "::notice title=verify-$P::$(enc < out/verify-$P.txt)"
+          fi
+          if [ -f "out/build-$P.log" ]; then
+            sed -n '/Rapport DevSecOS/,/^P: /p' "out/build-$P.log" | head -80 > /tmp/report.txt || true
+            [ -s /tmp/report.txt ] && echo "::notice title=hook-$P::$(enc < /tmp/report.txt)"
+            grep -nE '^E: |\[ fail \]|!!! DevSecOS|Error|error:' "out/build-$P.log" | grep -v 'Error: Ign' | tail -60 > /tmp/err.txt || true
+            [ -s /tmp/err.txt ] && echo "::warning title=errors-$P::$(enc < /tmp/err.txt)"
+            echo "::notice title=tail-$P::$(tail -60 out/build-$P.log | enc)"
+          fi
+          df -h /mnt
 
       - name: Publier l'ISO
-        if: env.skip != 'true'
+        if: env.skip != 'true' && steps.build.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: devsecos-${{ matrix.profile }}
           path: |
-            out/*.iso
-            out/*.sha256
+            /mnt/work/out/*.iso
+            /mnt/work/out/*.sha256
+            /mnt/work/out/verify-*.txt
           retention-days: 7
           compression-level: 0

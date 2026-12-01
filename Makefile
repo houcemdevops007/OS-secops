@@ -11,7 +11,7 @@ ISO_DESKTOP := out/$(OS_SLUG)-$(OS_VERSION)-desktop-$(ARCH).iso
 ISO_SERVER  := out/$(OS_SLUG)-$(OS_VERSION)-server-$(ARCH).iso
 BUILDER     := devsecos-builder
 
-.PHONY: all desktop server deps docker-image docker-desktop docker-server test-desktop test-server lint clean-build clean
+.PHONY: all desktop server deps docker-image docker-desktop docker-server test-desktop test-server verify-desktop verify-server lint clean-build clean
 
 all: server desktop
 
@@ -38,8 +38,11 @@ test-desktop test-server: test-%:
 	  -cdrom out/$(OS_SLUG)-$(OS_VERSION)-$*-$(ARCH).iso -boot d \
 	  -nic user,model=virtio-net-pci,hostfwd=tcp::2222-:22
 
+verify-desktop verify-server: verify-%:
+	sudo bash tests/verify-iso.sh out/$(OS_SLUG)-$(OS_VERSION)-$*-$(ARCH).iso $*
+
 lint:
-	shellcheck -S warning -x build.sh scripts/*.sh common/hooks/*.hook.chroot installer/*.hook.binary
+	shellcheck -S warning -x build.sh scripts/*.sh common/hooks/*.hook.chroot installer/*.hook.binary tests/*.sh
 
 clean-build:
 	sudo rm -rf build

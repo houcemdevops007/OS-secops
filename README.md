@@ -4,7 +4,7 @@ Distribution basée sur **Debian 13 « trixie »**, disponible en deux éditions
 
 | Édition | Usage | Interface | Installeur |
 |---|---|---|---|
-| **Desktop** | Poste de l'ingénieur DevSecOps et des candidats | XFCE (léger, adapté aux VM) | Live + Debian Installer graphique |
+| **Desktop** | Poste de l'ingénieur DevSecOps et des candidats | GNOME 48 (thème sombre, accent vert, dock) | Calamares (+ Debian Installer en secours) |
 | **Server** | VM Proxmox, bare-metal, runners CI, bastions | Console uniquement | Live + Debian Installer texte |
 
 Les deux ISO sont **hybrides** (DVD/clé USB) et démarrent en **BIOS et UEFI**. On peut les tester en mode live avant de les installer.
@@ -85,6 +85,13 @@ export GITHUB_TOKEN=ghp_xxx   # le jeton est supprimé de l'image par le hook, i
 make server
 ```
 
+## ✅ Vérification automatique de l'ISO
+
+```bash
+make verify-desktop      # ou verify-server
+```
+`tests/verify-iso.sh` inspecte l'ISO sans la démarrer : rapport du build, identité, services (SSH, UFW, fail2ban, premier démarrage), outils, GNOME/GDM/Plymouth/Calamares, menus de boot, préconfiguration de l'installeur. La CI GitHub l'exécute après chaque build.
+
 ## 🧪 Tester
 
 ```bash
@@ -151,10 +158,11 @@ sudo ./scripts/harden.sh server
 |---|---|---|
 | Menu de boot de l'ISO | `artwork/source/boot.png` | GRUB (UEFI) et isolinux (BIOS, recadré en 640x480), assombrie pour la lisibilité du menu |
 | Démarrage du système | `artwork/source/boot.png` | Menu GRUB du système installé et animation Plymouth (barre de progression, saisie LUKS) |
-| Écran de connexion | `artwork/source/login.png` | LightDM |
-| Bureau | `artwork/source/wallpaper.png` | Fond d'écran XFCE, appliqué à tous les écrans à la première connexion |
+| Écran de connexion | `artwork/source/login.png` | GDM (thème gnome-shell recompilé, voir `scripts/gdm-background.sh`) + écran de verrouillage |
+| Bureau | `artwork/source/wallpaper.png` | Fond d'écran GNOME par défaut (`90_devsecos.gschema.override`) |
 
-Si un utilisateur a déjà changé son fond d'écran, `devsecos-set-wallpaper --force` remet celui de DevSecOS.
+Réglages GNOME par défaut (fond, thème sombre, accent vert, dock en bas, favoris) : `profiles/desktop/includes.chroot/usr/share/glib-2.0/schemas/90_devsecos.gschema.override`.
+Après une mise à jour de gnome-shell, réappliquer le fond de connexion : `sudo /usr/local/lib/devsecos/gdm-background.sh`.
 
 ## 📁 Arborescence
 ```

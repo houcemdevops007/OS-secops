@@ -1,4 +1,7 @@
-task-french-desktop xfce4-goodies firefox-esr-l10n-fr chromium
-keepassxc remmina virt-manager flatpak gnome-keyring seahorse
+# Installés si disponibles (sinon ignorés)
+task-french-desktop firefox-esr-l10n-fr chromium
+gnome-shell-extension-dashtodock gnome-shell-extension-appindicator gnome-shell-extension-manager
+gnome-tweaks gnome-console gnome-terminal terminator
+keepassxc remmina virt-manager flatpak gnome-software-plugin-flatpak seahorse
 fonts-firacode fonts-jetbrains-mono
 zenmap sqlmap nikto hashcat john
