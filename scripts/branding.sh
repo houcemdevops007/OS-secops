@@ -92,6 +92,24 @@ if [[ "$PROFILE" == "desktop" ]]; then
   fi
 fi
 
+# 7. Installeur graphique Calamares (desktop)
+if [[ "$PROFILE" == "desktop" && -d /etc/calamares && -d "$SCRIPT_DIR/calamares" ]]; then
+  install -d /etc/calamares/branding/devsecos /etc/calamares/modules
+  cp -a "$SCRIPT_DIR/calamares/branding/devsecos/." /etc/calamares/branding/devsecos/
+  cp "$SCRIPT_DIR"/calamares/modules/*.conf /etc/calamares/modules/
+  [[ -f /etc/calamares/settings.conf ]] && sed -i -E 's/^([[:space:]]*branding:[[:space:]]*).*/\1devsecos/' /etc/calamares/settings.conf
+  # Lanceur « Installer DevSecOS » (menu + bureau de la session live)
+  L=/usr/share/applications/install-debian.desktop
+  if [[ -f "$L" ]]; then
+    sed -i -e 's/^Name=.*/Name=Installer DevSecOS/' -e 's/^GenericName=.*/GenericName=Installeur/' \
+           -e 's/^Comment=.*/Comment=Installer DevSecOS sur le disque/' -e '/^\(Name\|GenericName\|Comment\)\[/d' \
+           -e 's|^Icon=.*|Icon=/etc/calamares/branding/devsecos/logo.png|' "$L"
+    install -d /etc/skel/Desktop
+    install -m 0755 "$L" /etc/skel/Desktop/install-devsecos.desktop
+  fi
+  ok "Calamares : branding DevSecOS"
+fi
+
 # 6. Groupes utiles pour l'utilisateur live / futurs utilisateurs
 groupadd -f docker
 [[ "$PROFILE" == "desktop" ]] && groupadd -f wireshark

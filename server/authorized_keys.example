@@ -1,0 +1,3 @@
+# Copie ce fichier en server/authorized_keys et colle ta clé publique SSH (une par ligne).
+# Elle sera déposée pour l'utilisateur "devsecops" lors de l'installation automatique du Server.
+# ssh-ed25519 AAAAC3Nza... houssem@mac

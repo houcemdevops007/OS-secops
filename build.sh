@@ -97,11 +97,12 @@ install -d config/includes.chroot/usr/local/lib/devsecos/packages
 install -m 0644 "$ROOT_DIR"/packages/*.optional config/includes.chroot/usr/local/lib/devsecos/packages/
 echo "$PROFILE" > config/includes.chroot/usr/local/lib/devsecos/PROFILE
 
-# Thème du menu de boot de l'ISO (desktop) : GRUB (UEFI) + isolinux (BIOS)
+# ---------- Menu de boot de l'ISO ----------
+rm -rf config/bootloaders && install -d config/bootloaders
+cp -a /usr/share/live/build/bootloaders/. config/bootloaders/
+# Thème graphique (desktop) : GRUB (UEFI) + isolinux (BIOS)
 if [[ "$PROFILE" == "desktop" && -f "$ROOT_DIR/artwork/generated/splash-640x480.png" ]]; then
   echo "🎨 Thème de boot personnalisé"
-  rm -rf config/bootloaders && install -d config/bootloaders
-  cp -a /usr/share/live/build/bootloaders/. config/bootloaders/
   find config/bootloaders -name 'splash.svg*' -delete
   # isolinux/syslinux impose 640x480 ; GRUB reçoit une version 16:9 qu'il met à l'échelle
   cp "$ROOT_DIR/artwork/generated/splash-640x480.png" config/bootloaders/splash.png
@@ -113,9 +114,28 @@ if [[ "$PROFILE" == "desktop" && -f "$ROOT_DIR/artwork/generated/splash-640x480.
   done
 fi
 
+# ---------- Installeur Debian : préconfiguration + bannière ----------
+install -d config/includes.installer/usr/share/graphics config/includes.binary
+cp "$ROOT_DIR/installer/preseed.cfg" config/includes.installer/preseed.cfg
+cp "$ROOT_DIR"/installer/graphics/*.png config/includes.installer/usr/share/graphics/
+rm -rf config/includes.binary/preseed config/includes.binary/devsecos
+if [[ "$PROFILE" == "server" ]]; then
+  install -d config/includes.binary/preseed
+  HASH="$(openssl passwd -6 "${SERVER_AUTO_PASSWORD}")"
+  sed "s|@PASSWORD_HASH@|${HASH}|" "$ROOT_DIR/installer/server-auto.cfg" > config/includes.binary/preseed/server-auto.cfg
+  if [[ -s "$ROOT_DIR/server/authorized_keys" ]]; then
+    install -d config/includes.binary/devsecos
+    install -m 0644 "$ROOT_DIR/server/authorized_keys" config/includes.binary/devsecos/authorized_keys
+    echo "🔑 Clé(s) SSH ajoutée(s) pour l'installation automatique"
+  fi
+fi
+
 # Hooks exécutés dans le chroot pendant le build
 install -d config/hooks/normal
 install -m 0755 "$ROOT_DIR"/common/hooks/*.hook.chroot config/hooks/normal/
+# Hook binaire : libellés du menu de boot + installation automatique (server)
+sed "s/@PROFILE@/$PROFILE/" "$ROOT_DIR/installer/menu.hook.binary" > config/hooks/normal/9000-devsecos-menu.hook.binary
+chmod 0755 config/hooks/normal/9000-devsecos-menu.hook.binary
 
 # Jeton GitHub optionnel (supprimé par le hook, jamais présent dans l'ISO)
 if [[ -n "${GITHUB_TOKEN:-}" ]]; then

@@ -103,6 +103,28 @@ devsecos-update      # met à jour tous les outils DevSecOps
 
 ---
 
+## 💿 Installation
+
+| | Desktop | Server |
+|---|---|---|
+| Installeur | **Calamares** (icône « Installer DevSecOS » sur le bureau live) + installeur Debian graphique en secours | Installeur Debian (texte), préconfiguré |
+| Design | Logo, couleurs DevSecOS, diaporama pendant la copie (`artwork/` → `tools/make-artwork.py`) | Bannière DevSecOS (installeur graphique) |
+| Questions posées | langue (FR par défaut), clavier, disque (chiffrement LUKS en option), utilisateur | nom de machine, utilisateur, disque, méthode (LVM / LVM chiffré / manuel), confirmation |
+| LVM | non (partitions simples, chiffrement possible) | **oui** (VG `devsecos-vg`), chiffré en option |
+| Automatique | — | entrée **« Installation automatique - EFFACE LE DISQUE »** |
+
+Menu de boot traduit sur les deux éditions : « Essayer DevSecOS », « Installer DevSecOS », « Options d’installation avancées »…
+
+### Installation automatique du Server
+1. (Conseillé) copie `server/authorized_keys.example` en `server/authorized_keys` et mets-y ta clé publique (fichier ignoré par git).
+2. Choisis le mot de passe initial dans `os.conf` (`SERVER_AUTO_PASSWORD`, changement forcé à la 1re connexion).
+3. `make server`, puis au boot choisis **Installation automatique** : aucun écran, le premier disque est effacé et installé en LVM.
+4. Connexion : `ssh devsecops@<ip>` (clé), ou mot de passe initial à changer.
+
+> ⚠️ Cette entrée efface le premier disque sans confirmation : réserve-la aux VM et serveurs dédiés.
+
+Les réponses de l'installeur Debian sont dans `installer/preseed.cfg` (communes) et `installer/server-auto.cfg` (automatique).
+
 ## 🎨 Personnaliser
 
 | Je veux… | Fichier |

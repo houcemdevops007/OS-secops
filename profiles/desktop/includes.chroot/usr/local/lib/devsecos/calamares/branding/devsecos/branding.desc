@@ -1,0 +1,44 @@
+# Branding Calamares — DevSecOS
+---
+componentName: devsecos
+
+welcomeStyleCalamares: false
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 1100px,700px
+windowPlacement: center
+sidebar: widget
+navigation: widget
+
+strings:
+    productName:         DevSecOS
+    shortProductName:    DevSecOS
+    version:             "1.0"
+    shortVersion:        "1.0"
+    versionedName:       DevSecOS 1.0
+    shortVersionedName:  DevSecOS 1.0
+    bootloaderEntryName: DevSecOS
+    productUrl:          https://devopslearn.takapes.info
+    supportUrl:          https://github.com/houcemdevops007/OS-secops/issues
+    knownIssuesUrl:      https://github.com/houcemdevops007/OS-secops/issues
+    releaseNotesUrl:     https://github.com/houcemdevops007/OS-secops
+    donateUrl:           ""
+
+images:
+    productLogo:    "logo.png"
+    productIcon:    "logo.png"
+    productWelcome: "welcome.png"
+
+slideshowAPI: 2
+slideshow: "show.qml"
+
+# Couleurs (Calamares 3.3 : clés en minuscules ; 3.2 : en majuscules — les deux sont fournies)
+style:
+    sidebarBackground:        "#0b1220"
+    sidebarText:              "#e6f1f5"
+    sidebarTextCurrent:       "#00e6a0"
+    sidebarBackgroundCurrent: "#13233a"
+    SidebarBackground:        "#0b1220"
+    SidebarText:              "#e6f1f5"
+    SidebarTextSelect:        "#00e6a0"
+    SidebarTextCurrent:       "#00e6a0"

@@ -17,7 +17,7 @@ all: server desktop
 
 deps:
 	sudo apt-get update && sudo apt-get install -y live-build debootstrap squashfs-tools xorriso \
-	  grub-pc-bin grub-efi-amd64-bin mtools dosfstools syslinux isolinux qemu-system-x86 ovmf
+	  grub-pc-bin grub-efi-amd64-bin mtools dosfstools syslinux isolinux openssl qemu-system-x86 ovmf
 
 desktop:
 	sudo GITHUB_TOKEN=$(GITHUB_TOKEN) ./build.sh desktop
@@ -39,7 +39,7 @@ test-desktop test-server: test-%:
 	  -nic user,model=virtio-net-pci,hostfwd=tcp::2222-:22
 
 lint:
-	shellcheck -S warning -x build.sh scripts/*.sh common/hooks/*.hook.chroot
+	shellcheck -S warning -x build.sh scripts/*.sh common/hooks/*.hook.chroot installer/*.hook.binary
 
 clean-build:
 	sudo rm -rf build

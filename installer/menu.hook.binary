@@ -1,0 +1,64 @@
+#!/bin/sh
+# Hook binaire (exécuté avant la création de l'ISO) : libellés du menu de boot
+# + entrée « Installation automatique » sur l'édition Server.
+# @PROFILE@ est remplacé par build.sh.
+# shellcheck disable=SC1112  # apostrophe typographique voulue (guillemets GRUB)
+set -e
+PROFILE="@PROFILE@"
+[ -d boot ] || cd binary 2>/dev/null || true
+
+CFGS="$(ls boot/grub/*.cfg isolinux/*.cfg 2>/dev/null || true)"
+[ -n "$CFGS" ] || { echo "devsecos: aucun fichier de menu trouvé"; exit 0; }
+
+# Traduction des libellés (uniquement sur les lignes d'entrées de menu)
+for f in $CFGS; do
+  sed -i -E \
+    -e '/(menuentry|submenu|menu label|MENU LABEL)/{
+          s/fail-safe mode/mode sans échec/
+          s/Live system/Essayer DevSecOS/
+          s/(Start|Graphical) installer with speech synthesis/Installer DevSecOS (synthèse vocale)/
+          s/Start installer/Installer DevSecOS/
+          s/Graphical install(er)?/Installer DevSecOS (graphique)/
+          s/(["'"'"'^])Install(["'"'"' ]|$)/\1Installer DevSecOS\2/
+          s/Advanced install options/Options d’installation avancées/
+          s/Expert install/Installation experte/
+          s/Automated install/Installation préconfigurée/
+          s/Rescue mode/Mode de secours/
+          s/Utilities/Utilitaires/
+          s/UEFI Firmware Settings/Paramètres du firmware UEFI/
+          s/Hardware Detection Tool \(HDT\)/Détection du matériel (HDT)/
+        }' "$f"
+done
+
+# Entrée d'installation 100 % automatique (Server uniquement)
+if [ "$PROFILE" = "server" ] && [ -f preseed/server-auto.cfg ]; then
+  K=""; I=""
+  for d in install install.amd; do
+    [ -f "$d/vmlinuz" ] && { K="/$d/vmlinuz"; I="/$d/initrd.gz"; break; }
+  done
+  if [ -z "$K" ]; then
+    echo "devsecos: noyau de l'installeur introuvable, entrée automatique non ajoutée"; exit 0
+  fi
+  ARGS="auto=true priority=critical preseed/file=/cdrom/preseed/server-auto.cfg locale=fr_FR.UTF-8 keymap=fr vga=788 --- quiet"
+  if [ -f boot/grub/grub.cfg ]; then
+    cat >> boot/grub/grub.cfg <<GRUB
+
+menuentry "Installation automatique - EFFACE LE DISQUE" {
+	linux	$K $ARGS
+	initrd	$I
+}
+GRUB
+  fi
+  F="$(grep -lis 'label install' isolinux/*.cfg | head -1 || true)"
+  if [ -n "$F" ]; then
+    cat >> "$F" <<ISO
+
+label autoinstall
+	menu label ^Installation automatique - EFFACE LE DISQUE
+	linux $K
+	initrd $I
+	append $ARGS
+ISO
+  fi
+  echo "devsecos: entrée « Installation automatique » ajoutée ($K)"
+fi

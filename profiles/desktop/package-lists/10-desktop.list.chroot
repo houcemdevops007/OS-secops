@@ -11,3 +11,5 @@ gparted
 plymouth
 plymouth-themes
 x11-xserver-utils
+calamares
+calamares-settings-debian
