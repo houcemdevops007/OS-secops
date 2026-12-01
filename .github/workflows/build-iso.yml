@@ -9,6 +9,8 @@ on:
         options: [both, server, desktop]
         default: both
   push:
+    # Pousser sur la branche "build" (ou un tag v*) lance un build complet
+    branches: [build]
     tags: ["v*"]
 
 jobs:
