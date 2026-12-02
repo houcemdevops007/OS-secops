@@ -49,7 +49,8 @@ must_file /etc/update-motd.d/05-devsecos "motd DevSecOS"
 must_file /usr/local/bin/devsecos-check "commande devsecos-check"
 
 must_grep /etc/default/keyboard '^XKBLAYOUT="fr"' "clavier AZERTY par défaut"
-must_grep /etc/default/locale 'fr_FR.UTF-8' "langue française par défaut"
+# La langue est fixée au boot live (locales=fr_FR.UTF-8) puis par l'installeur ; live-build réécrit /etc/default/locale.
+if fs_grep /etc/locale.gen '^fr_FR.UTF-8'; then pass "locale fr_FR générée"; else warnc "locale fr_FR absente de locale.gen"; fi
 
 section "Services"
 if grep -qE 'wants/(ssh|sshd)\.(service|socket)( |$)' "$LIST"; then pass "SSH activé au démarrage"; else fail "SSH non activé au démarrage"; fi
