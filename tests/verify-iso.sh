@@ -86,7 +86,7 @@ if [[ "$PROFILE" == "desktop" ]]; then
     pass "fond GDM intégré au thème gnome-shell"
   else fail "fond GDM absent du thème gnome-shell"; fi
   must_file /etc/dconf/db/gdm "base dconf GDM compilée (logo)"
-  if fs_grep /usr/share/glib-2.0/schemas/gschemas.compiled "'fr'"; then pass "GNOME : clavier fr par défaut"; else warnc "GNOME : clavier fr non trouvé dans le schéma compilé"; fi
+  if unsquashfs -cat "$SQ" /usr/share/glib-2.0/schemas/gschemas.compiled 2>/dev/null > "$W/gs" && grep -aPq 'xkb\x00fr' "$W/gs"; then pass "GNOME : clavier fr par défaut"; else warnc "GNOME : clavier fr non trouvé dans le schéma compilé"; fi
   EXT="$(grep -oE 'squashfs-root/usr/share/gnome-shell/extensions/[^/ ]+( |$)' "$LIST" | sed 's|.*/||' | sort -u | tr '\n' ' ')"
   out "     extensions installées : ${EXT:-aucune}"
   echo "$EXT" | grep -q 'dash-to-dock' && pass "extension dock" || warnc "extension dash-to-dock absente"
