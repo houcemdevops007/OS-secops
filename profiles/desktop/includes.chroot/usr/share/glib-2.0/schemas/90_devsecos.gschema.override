@@ -40,3 +40,6 @@ click-action='minimize-or-previews'
 
 [org.gnome.nautilus.preferences]
 default-folder-viewer='list-view'
+
+[org.gnome.desktop.input-sources]
+sources=[('xkb', 'fr')]

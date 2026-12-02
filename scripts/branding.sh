@@ -90,6 +90,23 @@ set_commands() {
 }
 check "commandes devsecos-*" set_commands
 
+# ---------- 4b. Clavier AZERTY + français par défaut (console, X11/Wayland, installé) ----------
+set_keyboard() {
+  cat > /etc/default/keyboard <<'EOF'
+XKBMODEL="pc105"
+XKBLAYOUT="fr"
+XKBVARIANT=""
+XKBOPTIONS=""
+BACKSPACE="guess"
+EOF
+  echo 'keyboard-configuration keyboard-configuration/layoutcode string fr' | debconf-set-selections
+  sed -i 's/^# *fr_FR.UTF-8 UTF-8/fr_FR.UTF-8 UTF-8/' /etc/locale.gen 2>/dev/null
+  grep -q '^fr_FR.UTF-8 UTF-8' /etc/locale.gen || echo 'fr_FR.UTF-8 UTF-8' >> /etc/locale.gen
+  locale-gen >/dev/null 2>&1
+  printf 'LANG=fr_FR.UTF-8\n' > /etc/default/locale
+}
+check "clavier AZERTY + locale fr_FR" set_keyboard
+
 # ---------- 5. Groupes ----------
 groupadd -f -r docker      # -r : groupe système (GID < 1000), sinon le compte live ne peut pas être créé
 [[ "$PROFILE" == "desktop" ]] && groupadd -f -r wireshark

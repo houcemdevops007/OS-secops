@@ -6,3 +6,6 @@ banner-message-enable=false
 [org/gnome/desktop/interface]
 color-scheme='prefer-dark'
 accent-color='green'
+
+[org/gnome/desktop/input-sources]
+sources=[('xkb', 'fr')]
