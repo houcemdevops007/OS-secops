@@ -17,7 +17,8 @@ for p in (sock_path, mon_path):
 
 append = (f"boot=live components quiet hostname=devsecos-{profile} username=secops "
           "locales=fr_FR.UTF-8 keyboard-layouts=fr timezone=Europe/Paris "
-          "console=tty0 console=ttyS0,115200 systemd.debug_shell=ttyS0")
+          "console=tty0 console=ttyS0,115200 systemd.debug_shell=ttyS0 "
+          "systemd.mask=serial-getty@ttyS0.service")
 cmd = ["qemu-system-x86_64", "-enable-kvm", "-m", "4096", "-smp", "2", "-cpu", "host",
        "-cdrom", iso, "-kernel", kernel, "-initrd", initrd, "-append", append,
        "-nic", "user,model=virtio-net-pci", "-vga", "virtio", "-display", "none",
