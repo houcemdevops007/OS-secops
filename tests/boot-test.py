@@ -67,13 +67,25 @@ echo '#### erreurs boot'; journalctl -b -p err --no-pager -o cat | tail -40
 echo '#### FIN'
 """
 
-def run(line, wait=4):
-    s.sendall((line + "\n").encode())
-    read_for(wait)
+def read_until(marker, timeout):
+    end = time.time() + timeout
+    while time.time() < end:
+        if marker in "".join(log)[-200000:]:
+            return True
+        read_for(1)
+    return False
 
-s.sendall(b"\n"); read_for(3)
-for line in COMMANDS.strip().splitlines():
-    run(line, 6 if "journalctl" in line or "status" in line else 3)
+# Attendre l'invite du shell de debug avant d'envoyer quoi que ce soit
+for _ in range(10):
+    s.sendall(b"\n")
+    if read_until("root@", 15):
+        break
+s.sendall(b"stty -echo; bind 'set enable-bracketed-paste off' 2>/dev/null; PS1='# '\n"); read_for(3)
+
+for i, line in enumerate(COMMANDS.strip().splitlines()):
+    marker = f"__FIN_{i}__"
+    s.sendall((line + f" ; echo {marker}\n").encode())
+    read_until(marker + "\r\n", 60) or read_until(marker + "\n", 5)
 
 out = "".join(log)
 start = out.find("#### systemd")
