@@ -1,0 +1,194 @@
+#### systemd
+degraded
+UNIT                     LOAD   ACTIVE SUB    DESCRIPTION
+clamav-freshclam.service loaded failed failed ClamAV virus database updater
+
+Legend: LOAD   → Reflects whether the unit definition was properly loaded.
+        ACTIVE ��� The high-level unit activation state, i.e. generalization of SUB.
+        SUB    → The low-level unit activation state, values depend on unit type.
+
+1 loaded units listed.
+__FIN_1__
+# #### cmdline
+boot=live components quiet hostname=devsecos-server username=secops locales=fr_FR.UTF-8 keyboard-layouts=fr timezone=Europe/Paris console=tty0 console=ttyS0,115200 systemd.debug_shell=ttyS0 systemd.mask=serial-getty@ttyS0.service
+__FIN_2__
+# #### utilisateur
+secops:x:1000:1000:DevSecOS user,,,:/home/secops:/bin/bash
+secops 8Ab0... len=13
+__FIN_3__
+# #### libcrypt / pam
+lrwxrwxrwx 1 root root     17 Jan 16  2025 /usr/lib/x86_64-linux-gnu/libcrypt.so -> libcrypt.so.1.1.0
+lrwxrwxrwx 1 root root     17 Jan 16  2025 /usr/lib/x86_64-linux-gnu/libcrypt.so.1 -> libcrypt.so.1.1.0
+-rw-r--r-- 1 root root 206776 Jan 16  2025 /usr/lib/x86_64-linux-gnu/libcrypt.so.1.1.0
+auth	[success=1 default=ignore]	pam_unix.so nullok
+auth	requisite			pam_deny.so
+auth	required			pam_permit.so
+__FIN_4__
+# #### live-config
+ii  live-config         11.0.5       all          Live System Configuration Components
+ii  live-config-systemd 11.0.5       all          Live System Configuration Components (systemd backend)
+ii  user-setup          1.107        all          Set up initial user and password
+● live-config.service - live-config contains the components that configure a live system during the boot process (late userspace).
+     Loaded: loaded (/usr/lib/systemd/system/live-config.service; enabled; preset: enabled)
+     Active: active (exited) since Wed 2026-12-02 13:55:35 CET; 2min 34s ago
+ Invocation: a4bd9580a0044b90a112010b6a097334
+       Docs: man:live-config
+    Process: 649 ExecStart=/usr/bin/live-config (code=exited, status=0/SUCCESS)
+   Main PID: 649 (code=exited, status=0/SUCCESS)
+      Tasks: 0 (limit: 4566)
+     Memory: 39.4M (peak: 181.8M)
+        CPU: 3.402s
+     CGroup: /system.slice/live-config.service
+
+Dec 02 13:55:32 devsecos-server sudo[1144]: pam_unix(sudo:session): session closed for user secops
+Dec 02 13:55:32 devsecos-server sudo[1148]:     root : PWD=/ ; USER=secops ; COMMAND=/usr/bin/sh -c 'umask 0077 && mkdir -p /home/secops/.kde/share/config && cat > /home/secops/.kde/share/config/kdesurc'
+Dec 02 13:55:32 devsecos-server sudo[1148]: pam_unix(sudo:session): session opened for user secops(uid=1000) by (uid=0)
+__FIN_5__
+# #### live log
+total 4
+drwxr-xr-x 2 root root  80 Dec  2 13:55 .
+drwxr-xr-x 1 root root 320 Dec  2 13:55 ..
+-rw-r--r-- 1 root root   0 Dec  2 13:55 boot.log
+-rw-r--r-- 1 root root 359 Dec  2 13:55 config.log
+live-config: debconf hostnameDevice "eth0" does not exist.
+Device "eth0" does not exist.
+Device "eth0" does not exist.
+ user-setup sudo locales tzdata
+Current default time zone: 'Europe/Paris'
+Local time is now:      Wed Dec  2 13:55:34 CET 2026.
+Universal Time is now:  Wed Dec  2 12:55:34 UTC 2026.
+
+ keyboard-configuration util-linux login openssh-server.
+__FIN_6__
+# #### journal live-config
+Starting live-config.service - live-config contains the components that configure a live system during the boot process (late userspace)....
+live-config: debconf hostnameDevice "eth0" does not exist.
+Device "eth0" does not exist.
+Device "eth0" does not exist.
+change user 'root' password
+Adding user `secops' ...
+Adding new group `secops' (1000) ...
+group added to /etc/group: name=secops, GID=1000
+group added to /etc/gshadow: name=secops
+new group: name=secops, GID=1000
+Adding new user `secops' (1000) with group `secops (1000)' ...
+new user: name=secops, UID=1000, GID=1000, home=/home/secops, shell=/bin/bash, from=none
+Creating home directory `/home/secops' ...
+Copying files from `/etc/skel' ...
+Adding new user `secops' to supplemental / extra groups `users' ...
+Adding user `secops' to group `users' ...
+members of group users set by root to secops
+change user 'secops' password
+Adding user `secops' to group `sudo' ...
+add 'secops' to group 'sudo'
+add 'secops' to shadow group 'sudo'
+Adding user `secops' to group `docker' ...
+add 'secops' to group 'docker'
+add 'secops' to shadow group 'docker'
+Adding user `secops' to group `adm' ...
+add 'secops' to group 'adm'
+add 'secops' to shadow group 'adm'
+    root : PWD=/ ; USER=secops ; COMMAND=/usr/bin/sh -c 'echo \'SU_TO_ROOT_SU=sudo\' >> /home/secops/.su-to-rootrc'
+pam_unix(sudo:session): session opened for user secops(uid=1000) by (uid=0)
+pam_unix(sudo:session): session closed for user secops
+    root : PWD=/ ; USER=secops ; COMMAND=/usr/bin/sh -c 'umask 0077 && mkdir -p /home/secops/.kde/share/config && cat > /home/secops/.kde/share/config/kdesurc'
+pam_unix(sudo:session): session opened for user secops(uid=1000) by (uid=0)
+pam_unix(sudo:session): session closed for user secops
+ user-setup sudo locales tzdata
+Current default time zone: 'Europe/Paris'
+Local time is now:      Wed Dec  2 13:55:34 CET 2026.
+Universal Time is now:  Wed Dec  2 12:55:34 UTC 2026.
+ keyboard-configuration util-linux login openssh-server.
+Finished live-config.service - live-config contains the components that configure a live system during the boot process (late userspace)..
+__FIN_7__
+# #### etc/live
+10-user.conf
+LIVE_USER_DEFAULT_GROUPS="sudo docker adm"
+LIVE_USER_FULLNAME="DevSecOS user"
+0005-nss-systemd
+0010-debconf
+0020-hostname
+0030-live-debconfig_passwd
+0030-user-setup
+0040-sudo
+0050-locales
+0070-tzdata
+0080-gdm3
+0085-sddm
+0090-kdm
+0100-lightdm
+0110-lxdm
+0120-nodm
+0130-slim
+0140-xinit
+0150-keyboard-configuration
+1010-apport
+1020-gnome-panel-data
+1030-gnome-power-manager
+1040-gnome-screensaver
+1050-kaboom
+1060-kde-services
+1080-policykit
+1090-ssl-cert
+1110-anacron
+1120-util-linux
+1130-login
+1140-xserver-xorg
+1160-openssh-server
+1170-xfce4-panel
+1180-xscreensaver
+1190-broadcom-sta
+9990-hooks
+9995-nss-systemd
+__FIN_8__
+# #### gdm
+grep: /etc/gdm3/daemon.conf: No such file or directory
+__FIN_9__
+# #### r��seau
+bash: nmcli: command not found
+[36mlo               [0mUNKNOWN        [35m127.0.0.1[0m/8 [34m::1[0m/128 
+[36mens3             [0m[32mUP             [0m[35m10.0.2.15[0m/24 [34mfec0::ad46:f824:302c:8991[0m/64 [34mfe80::d5c9:ec1f:8262:7465[0m/64 
+[36mdocker0          [0m[31mDOWN           [0m[35m172.17.0.1[0m/16 
+auto lo
+iface lo inet loopback
+
+allow-hotplug ens3
+iface ens3 inet dhcp
+
+ls: cannot access '/etc/NetworkManager/system-connections': No such file or directory
+__FIN_10__
+# #### session
+1 1000 secops seat0 1355 user    tty1 no -
+2 1000 secops -     1880 manager -    no -
+__FIN_11__
+# #### shell journal
+__FIN_12__
+# #### extensions
+ls: cannot access '/usr/share/gnome-shell/extensions/': No such file or directory
+sudo: gnome-extensions: command not found
+sudo: gsettings: command not found
+__FIN_13__
+# #### ufw
+Status: active
+Logging: on (low)
+Default: deny (incoming), allow (outgoing), deny (routed)
+New profiles: skip
+
+To                         Action      From
+--                         ------      ----
+22/tcp                     ALLOW IN    Anywhere                   # SSH
+22/tcp (v6)                ALLOW IN    Anywhere (v6)              # SSH
+
+__FIN_14__
+# #### erreurs boot
+Failed to query local AF_VSOCK CID: Cannot assign requested address
+/usr/lib/systemd/system-generators/systemd-ssh-generator failed with exit status 1.
+__FIN_15__
+# #### FIN
+__FIN_16__
+# 
+#### VERDICT
+✅ compte live secops créé
+✅ pas de conflit de GID
+✅ connexion automatique possible
+✅ réseau connecté
