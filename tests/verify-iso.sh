@@ -56,6 +56,10 @@ must_file /etc/systemd/system/multi-user.target.wants/fail2ban.service "fail2ban
 must_grep /etc/ufw/ufw.conf '^ENABLED=yes' "UFW actif au boot"
 must_file /usr/sbin/lvm "lvm2 présent (installations LVM)"
 must_file /usr/lib/user-setup/user-setup-apply "user-setup présent (compte live)"
+BADG="$(cat_fs /etc/group | awk -F: '$3>=1000 && $3<60000 {print $1"("$3")"}' | tr '\n' ' ')"
+BADU="$(cat_fs /etc/passwd | awk -F: '$3>=1000 && $3<60000 {print $1"("$3")"}' | tr '\n' ' ')"
+if [[ -z "$BADG$BADU" ]]; then pass "UID/GID 1000 libres pour le compte live et le premier utilisateur"
+else fail "IDs >= 1000 déjà pris dans l'image : $BADG$BADU"; fi
 
 section "Outils"
 for b in docker kubectl helm k9s kubectx argocd oc kustomize flux stern kind minikube istioctl \

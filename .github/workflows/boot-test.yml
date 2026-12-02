@@ -1,6 +1,9 @@
 name: Boot test (live)
 
 on:
+  workflow_run:
+    workflows: ["Build DevSecOS ISO"]
+    types: [completed]
   push:
     branches: [boottest]
   workflow_dispatch:
@@ -15,17 +18,19 @@ permissions:
 
 jobs:
   boot:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        profile: [desktop]
+        profile: [server, desktop]
     steps:
       - uses: actions/checkout@v4
       - name: Run de build à tester
         run: |
           RID="${{ inputs.run_id }}"
+          [ -z "$RID" ] && RID="${{ github.event.workflow_run.id }}"
           [ -z "$RID" ] && RID="$(cat tests/BOOT_TEST_RUN_ID)"
           echo "RID=$RID" >> "$GITHUB_ENV"
       - name: Libérer de l'espace

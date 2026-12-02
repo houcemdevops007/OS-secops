@@ -88,3 +88,18 @@ except OSError:
     pass
 vm.terminate()
 print("\n=== Rapport écrit :", report)
+
+# ---- Verdict ----
+body = open(report).read()
+checks = [
+    ("compte live secops créé", "secops:x:" in body),
+    ("pas de conflit de GID", "already in use" not in body),
+    ("connexion automatique possible", "could not identify user" not in body),
+    ("réseau connecté", profile != "desktop" or ":connected:" in body.replace("\x1b[32m", "").replace("\x1b[0m", "")),
+]
+fails = [n for n, ok in checks if not ok]
+summary = "\n".join(("✅ " if ok else "❌ ") + n for n, ok in checks)
+with open(report, "a") as f:
+    f.write("\n#### VERDICT\n" + summary + "\n")
+print(summary)
+sys.exit(1 if fails else 0)

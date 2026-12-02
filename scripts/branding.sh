@@ -91,8 +91,8 @@ set_commands() {
 check "commandes devsecos-*" set_commands
 
 # ---------- 5. Groupes ----------
-groupadd -f docker
-[[ "$PROFILE" == "desktop" ]] && groupadd -f wireshark
+groupadd -f -r docker      # -r : groupe système (GID < 1000), sinon le compte live ne peut pas être créé
+[[ "$PROFILE" == "desktop" ]] && groupadd -f -r wireshark
 
 # ---------- 6. Service de premier démarrage ----------
 check "service devsecos-firstboot" systemctl enable devsecos-firstboot.service
