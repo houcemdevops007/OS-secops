@@ -85,7 +85,7 @@ jobs:
           df -h /mnt
 
       - name: Publier l'ISO
-        if: env.skip != 'true' && steps.build.outcome == 'success'
+        if: always() && env.skip != 'true' && steps.build.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: devsecos-${{ matrix.profile }}
