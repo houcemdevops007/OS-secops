@@ -30,6 +30,18 @@ for f in $CFGS; do
         }' "$f"
 done
 
+# Liste des paquets que l'installeur (Calamares / live-installer) désinstalle après la copie.
+# live-build y met TOUT ce qui a été installé après sa capture initiale, donc aussi nos outils
+# (Docker, VS Code, Terraform, gcloud, Trivy, extensions GNOME…). On ne garde que les paquets
+# propres au mode live.
+R=live/filesystem.packages-remove
+if [ -f "$R" ]; then
+    cp "$R" "$R.orig"
+    grep -E '^(live-boot|live-boot-initramfs-tools|live-config|live-config-systemd|live-config-sysvinit|live-tools)$' "$R.orig" > "$R" || true
+    echo "devsecos: $R réduit de $(wc -l < "$R.orig") à $(wc -l < "$R") paquets : $(tr '\n' ' ' < "$R")"
+    rm -f "$R.orig"
+fi
+
 # Entrée d'installation 100 % automatique (Server uniquement)
 if [ "$PROFILE" = "server" ] && [ -f preseed/server-auto.cfg ]; then
   K=""; I=""

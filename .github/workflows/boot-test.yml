@@ -69,14 +69,14 @@ jobs:
         if: always()
         run: |
           git config user.name "devsecos-ci"; git config user.email "ci@devsecos.local"
-          git fetch origin boottest-results 2>/dev/null && git checkout -B r origin/boottest-results || git checkout --orphan r
+          git checkout --orphan r
           git rm -rfq . 2>/dev/null || true
           mkdir -p "${{ matrix.profile }}"
           cp /tmp/*.png "${{ matrix.profile }}/" 2>/dev/null || true
           cp /tmp/boot-report.txt "${{ matrix.profile }}/" 2>/dev/null || true
           git add -A "${{ matrix.profile }}"
           git commit -qm "boot-test ${{ matrix.profile }} run ${{ github.run_id }}" || exit 0
-          for i in 1 2 3; do git push origin r:boottest-results && break; git pull --rebase origin boottest-results; done
+          git push -f origin r:boottest-results-${{ matrix.profile }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

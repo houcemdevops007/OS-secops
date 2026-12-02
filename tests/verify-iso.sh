@@ -110,6 +110,16 @@ if grep -rqs "Essayer DevSecOS" "$W/grub"; then pass "GRUB : entrées traduites"
 [[ "$PROFILE" == "server" ]] && { grep -rqs "Installation automatique" "$W/grub" && pass "GRUB : entrée Installation automatique" || fail "GRUB : entrée automatique absente"; }
 [[ "$PROFILE" == "desktop" ]] && { [[ -f "$W/grub/splash.png" ]] && pass "GRUB : image de fond" || fail "GRUB : splash.png absent"; }
 
+section "Paquets retirés par l'installeur"
+if extract /live/filesystem.packages-remove "$W/remove.txt"; then
+  out "     $(tr '\n' ' ' < "$W/remove.txt")"
+  BAD="$(grep -vE '^(live-boot|live-boot-initramfs-tools|live-config|live-config-systemd|live-config-sysvinit|live-tools)$' "$W/remove.txt" | grep . | tr '\n' ' ')"
+  if [[ -z "$BAD" ]]; then pass "seuls les paquets live seront retirés à l'installation"
+  else fail "l'installeur retirerait aussi : $BAD"; fi
+else
+  pass "aucune liste de paquets à retirer"
+fi
+
 section "Installeur Debian (initrd)"
 for i in /install/initrd.gz /install/gtk/initrd.gz; do
   if extract "$i" "$W/initrd.gz"; then
