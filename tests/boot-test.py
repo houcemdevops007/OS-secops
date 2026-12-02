@@ -48,8 +48,18 @@ def read_for(seconds):
         except socket.timeout:
             pass
 
+def screendump(name):
+    try:
+        m = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); m.connect(mon_path)
+        m.sendall(f"screendump /tmp/{name}.ppm\n".encode()); time.sleep(2); m.close()
+    except OSError as e:
+        print("screendump:", e)
+
 print("\n=== Démarrage : attente 150 s ===", flush=True)
-read_for(150)
+read_for(90)
+screendump("screen-090s")
+read_for(60)
+screendump("screen-150s")
 
 COMMANDS = r"""
 export TERM=dumb PAGER=cat SYSTEMD_PAGER=cat
@@ -63,6 +73,9 @@ echo '#### journal live-config'; journalctl -b --no-pager -o cat -u live-config 
 echo '#### etc/live'; ls /etc/live/config.conf.d 2>&1; cat /etc/live/config.conf.d/* 2>&1; ls /lib/live/config | head -80
 echo '#### gdm'; grep -v '^#' /etc/gdm3/daemon.conf | grep . ; journalctl -b --no-pager -o cat -u gdm | tail -15
 echo '#### réseau'; nmcli -t -f DEVICE,TYPE,STATE,CONNECTION dev status; ip -br a; cat /etc/network/interfaces 2>&1; ls /etc/network/interfaces.d 2>&1; ls /etc/NetworkManager/system-connections 2>&1; journalctl -b --no-pager -o cat -u NetworkManager | grep -iE 'fail|error|warn|activat' | tail -25
+echo '#### session'; loginctl list-sessions --no-legend; ps -eo user,pid,args | grep -E 'gnome-shell|gnome-session|Xwayland' | grep -v grep
+echo '#### shell journal'; journalctl -b --no-pager -o cat _UID=1000 | grep -iE 'gnome-shell|JS ERROR|extension|Gjs|St\.|theme|css|warning' | tail -60
+echo '#### extensions'; ls /usr/share/gnome-shell/extensions/; sudo -u secops DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus gnome-extensions list --enabled 2>&1; sudo -u secops DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus gsettings get org.gnome.shell enabled-extensions 2>&1
 echo '#### ufw'; ufw status verbose 2>&1 | head
 echo '#### erreurs boot'; journalctl -b -p err --no-pager -o cat | tail -40
 echo '#### FIN'

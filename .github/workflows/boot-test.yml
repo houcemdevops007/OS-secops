@@ -14,7 +14,7 @@ on:
 
 permissions:
   actions: read
-  contents: read
+  contents: write
 
 jobs:
   boot:
@@ -63,11 +63,24 @@ jobs:
         run: |
           enc() { sed -e 's/%/%25/g' | sed -e ':a;N;$!ba;s/\n/%0A/g' | cut -c1-60000; }
           [ -f /tmp/boot-report.txt ] && echo "::notice title=boot-${{ matrix.profile }}::$(enc < /tmp/boot-report.txt)"
-          [ -f /tmp/screen.ppm ] && pnmtopng /tmp/screen.ppm > /tmp/screen.png || true
+          for f in /tmp/screen*.ppm; do [ -f "$f" ] && pnmtopng "$f" > "${f%.ppm}.png"; done
+          ls -l /tmp/*.png || true
+      - name: Publier captures + rapport sur la branche boottest-results
+        if: always()
+        run: |
+          git config user.name "devsecos-ci"; git config user.email "ci@devsecos.local"
+          git fetch origin boottest-results 2>/dev/null && git checkout -B r origin/boottest-results || git checkout --orphan r
+          git rm -rfq . 2>/dev/null || true
+          mkdir -p "${{ matrix.profile }}"
+          cp /tmp/*.png "${{ matrix.profile }}/" 2>/dev/null || true
+          cp /tmp/boot-report.txt "${{ matrix.profile }}/" 2>/dev/null || true
+          git add -A "${{ matrix.profile }}"
+          git commit -qm "boot-test ${{ matrix.profile }} run ${{ github.run_id }}" || exit 0
+          for i in 1 2 3; do git push origin r:boottest-results && break; git pull --rebase origin boottest-results; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: boot-test-${{ matrix.profile }}
           path: |
             /tmp/boot-report.txt
-            /tmp/screen.png
+            /tmp/screen*.png
