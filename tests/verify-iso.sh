@@ -77,7 +77,7 @@ if [[ "$PROFILE" == "desktop" ]]; then
   must_file /usr/bin/gnome-shell "gnome-shell installé"
   must_file /usr/sbin/gdm3 "GDM installé"
   must_file /usr/share/backgrounds/devsecos/wallpaper.png "fond d'écran présent"
-  must_file /usr/share/glib-2.0/schemas/90_devsecos.gschema.override "réglages GNOME présents"
+  must_file /usr/share/glib-2.0/schemas/99_devsecos.gschema.override "réglages GNOME présents"
   # Le schéma compilé doit contenir notre chemin de fond d'écran
   if fs_grep /usr/share/glib-2.0/schemas/gschemas.compiled 'devsecos/wallpaper.png'; then
     pass "fond d'écran compilé dans gschemas.compiled"

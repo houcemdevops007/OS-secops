@@ -159,9 +159,9 @@ sudo ./scripts/harden.sh server
 | Menu de boot de l'ISO | `artwork/source/boot.png` | GRUB (UEFI) et isolinux (BIOS, recadré en 640x480), assombrie pour la lisibilité du menu |
 | Démarrage du système | `artwork/source/boot.png` | Menu GRUB du système installé et animation Plymouth (barre de progression, saisie LUKS) |
 | Écran de connexion | `artwork/source/login.png` | GDM (thème gnome-shell recompilé, voir `scripts/gdm-background.sh`) + écran de verrouillage |
-| Bureau | `artwork/source/wallpaper.png` | Fond d'écran GNOME par défaut (`90_devsecos.gschema.override`) |
+| Bureau | `artwork/source/wallpaper.png` | Fond d'écran GNOME par défaut (`99_devsecos.gschema.override`) |
 
-Réglages GNOME par défaut (fond, thème sombre, accent vert, dock en bas, favoris) : `profiles/desktop/includes.chroot/usr/share/glib-2.0/schemas/90_devsecos.gschema.override`.
+Réglages GNOME par défaut (fond, thème sombre, accent vert, dock en bas, favoris) : `profiles/desktop/includes.chroot/usr/share/glib-2.0/schemas/99_devsecos.gschema.override`.
 Après une mise à jour de gnome-shell, réappliquer le fond de connexion : `sudo /usr/local/lib/devsecos/gdm-background.sh`.
 
 ## 📁 Arborescence

@@ -119,7 +119,7 @@ if [[ "$PROFILE" == "desktop" ]]; then
 
   # 7. GNOME : fond d'écran, thème sombre vert, dock, favoris
   set_gnome() {
-    [[ -f /usr/share/glib-2.0/schemas/90_devsecos.gschema.override ]] || return 1
+    [[ -f /usr/share/glib-2.0/schemas/99_devsecos.gschema.override ]] || return 1
     # Active les extensions réellement installées (l'UUID dépend du paquet Debian)
     local uuids=() e
     for e in /usr/share/gnome-shell/extensions/*; do
@@ -131,7 +131,7 @@ if [[ "$PROFILE" == "desktop" ]]; then
     if ((${#uuids[@]})); then
       local IFS=,
       printf '[org.gnome.shell]\nenabled-extensions=[%s]\n' "${uuids[*]}" \
-        > /usr/share/glib-2.0/schemas/91_devsecos-extensions.gschema.override
+        > /usr/share/glib-2.0/schemas/99_devsecos-extensions.gschema.override
       log "Extensions GNOME activées : ${uuids[*]}"
     fi
     glib-compile-schemas /usr/share/glib-2.0/schemas/ 2>&1 | grep -v '^$' || true
